@@ -11,7 +11,7 @@ from urllib.parse import quote
 
 from .governance_scan import load_for_atlas
 from .agent_delivery import decide_delivery
-from .changes import CHANGE_RETENTION_DAYS, CHANGES_PAGE, BadRequest, format_cursor, parse_kind, parse_since
+from .changes import CHANGE_RETENTION_DAYS, CHANGES_PAGE, PRUNE_BATCH_ROWS, RUN_CHANGE_RETENTION_DAYS, BadRequest, format_cursor, parse_kind, parse_since
 from .collector import COLLECTOR, WORKSPACE
 from .layers import ATLAS_SLUG, build_report, catalog_from_rows, empty_layer, resolve_issues
 from .store import Store
@@ -1065,7 +1065,10 @@ class Views:
         stored_kind = parse_kind(kind)
         mode, value = parse_since(since)
         horizon = _iso(_now() - timedelta(days=CHANGE_RETENTION_DAYS))
-        self.store.prune_changes(self.server, horizon)
+        self.store.prune_changes(
+            self.server, horizon, run_before_iso=_iso(_now() - timedelta(days=RUN_CHANGE_RETENTION_DAYS)),
+            max_rows=PRUNE_BATCH_ROWS,
+        )
 
         def envelope(items: list[dict[str, Any]], cursor: int, reset: bool, has_more: bool) -> dict[str, Any]:
             return {

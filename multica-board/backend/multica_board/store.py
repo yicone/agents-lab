@@ -10,6 +10,8 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Callable, Iterable, Iterator
 
+from .changes import PRUNE_BATCH_ROWS, PRUNE_MAX_ROWS, RUN_CHANGE_KINDS
+
 SCHEMA_VERSION = 7
 TABLES = (
     "workspaces", "sync_status", "issues", "projects", "members", "agents", "runtimes", "tasks",
@@ -125,6 +127,7 @@ CREATE INDEX IF NOT EXISTS changes_server_seq ON changes (server, seq);
 CREATE INDEX IF NOT EXISTS changes_server_at ON changes (server, at, seq);
 CREATE INDEX IF NOT EXISTS changes_server_kind_seq ON changes (server, kind, seq);
 CREATE INDEX IF NOT EXISTS changes_server_kind_at ON changes (server, kind, at, seq);
+CREATE INDEX IF NOT EXISTS changes_server_workspace ON changes (server, workspace_id);
 CREATE TABLE IF NOT EXISTS change_baseline (
   server TEXT NOT NULL, workspace_id TEXT NOT NULL, resource TEXT NOT NULL,
   PRIMARY KEY (server, workspace_id, resource)
@@ -315,9 +318,32 @@ class Store:
         with self.tx() as conn:
             self._insert_changes(conn, server, workspace_id, events)
 
-    def prune_changes(self, server: str, before_iso: str) -> None:
-        with self.tx() as conn:
-            conn.execute("DELETE FROM changes WHERE server=? AND at < ?", (server, before_iso))
+    def prune_changes(
+        self, server: str, before_iso: str, *, run_before_iso: str | None = None,
+        batch_rows: int = PRUNE_BATCH_ROWS, max_rows: int = PRUNE_MAX_ROWS,
+    ) -> int:
+        """Delete changes older than `before_iso`, and run-kind ones older than `run_before_iso`.
+
+        Rows go in batches of `batch_rows`, one transaction each, so the store lock is free
+        between batches. At most `max_rows` go per call; the rest wait for the next call.
+        Returns the number of rows deleted.
+        """
+        phases = [(f"kind IN ({','.join('?' for _ in RUN_CHANGE_KINDS)}) AND at < ?", (*RUN_CHANGE_KINDS, run_before_iso))] \
+            if run_before_iso is not None else []
+        phases.append(("at < ?", (before_iso,)))
+        total = 0
+        for cond, args in phases:
+            while total < max_rows:
+                limit = min(batch_rows, max_rows - total)
+                with self.tx() as conn:
+                    n = conn.execute(
+                        f"DELETE FROM changes WHERE seq IN (SELECT seq FROM changes WHERE server=? AND {cond} LIMIT ?)",
+                        (server, *args, limit),
+                    ).rowcount
+                total += n
+                if n < limit:
+                    break
+        return total
 
     def change_bounds(self, server: str) -> tuple[int, int | None]:
         with self._lock:

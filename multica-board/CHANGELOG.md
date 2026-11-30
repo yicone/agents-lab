@@ -40,6 +40,8 @@
 
 ### 变更
 
+- 本地候选（未合并、未部署）：看板库 `changes` 表新增 `(server, workspace_id)` 索引，按 workspace 清理不再全表扫描；`/api/changes` 里 `run` / `run_failed` 变更只保留 30 天（`status`、`assignee`、`runtime` 等仍 90 天，`retained_days` 仍报 90）；过期变更改为每批 1000 行、每个采集周期最多 5 万行分批删除，批间释放存储锁。首次启动会在已有库上建索引，不 `VACUUM`，库文件不会因此变小。（ACM-1049；无 PR）
+
 - 本地候选（未合并、未部署）：全量只读巡检 project 与三属性 P1–P9；高优先结果从绑定 workspace/profile 的新鲜报告进入待批准队列，可展开当前值、候选与证据，不修改 issue。（ACM-597；无 PR）
 
 - 已合并、已部署：usage-collector 的 launchd 模板增加 `HTTPS_PROXY`、`HTTP_PROXY`，均指向 `http://127.0.0.1:7890`，供采集进程使用本机代理。（[PR #130](https://github.com/yicone/agents-lab/pull/130)；[合并提交 `07921e8`](https://github.com/yicone/agents-lab/commit/07921e8b631400800de09867e1524fa9b3dd5cc1)；ACM-642；部署 SHA `07921e8`（ff-only），2026-10-27 采集两轮 exit=0、errors=0、无回滚，据副调度回报，部署目录 HEAD 已核对，Grok 凭据过期自动恢复尚未验证）

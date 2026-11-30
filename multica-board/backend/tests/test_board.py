@@ -1290,6 +1290,17 @@ class ChangeRetentionTests(unittest.TestCase):
         self.assertEqual(hand["items"], [])
         self.assertEqual(self.views.changes(hand["cursor"])["items"], [])
 
+    def test_run_changes_are_pruned_at_30_days_but_status_changes_are_kept(self):
+        def ev(kind, at, rid):
+            return {"at": at, "kind": kind, "resource_id": rid, "payload": {}}
+        self.store.append_changes(SERVER, WS_A, [
+            ev("run", ago(31 * 24), "run-old"), ev("run_failed", ago(31 * 24), "fail-old"),
+            ev("run", ago(2 * 24), "run-new"), ev("issue_status", ago(31 * 24), "status-old"),
+        ])
+        self.views.changes(None)
+        left = sorted(r["resource_id"] for r in self.store.query("SELECT resource_id FROM changes"))
+        self.assertEqual(left, ["run-new", "status-old"])
+
 
 class AttentionTests(unittest.TestCase):
     def setUp(self):
