@@ -1301,6 +1301,34 @@ class ChangeRetentionTests(unittest.TestCase):
         left = sorted(r["resource_id"] for r in self.store.query("SELECT resource_id FROM changes"))
         self.assertEqual(left, ["run-new", "status-old"])
 
+    def test_reads_hide_expired_rows_while_capped_prune_is_behind(self):
+        self.store.append_changes(SERVER, WS_A, [
+            self._ev("2020-01-01T00:00:00Z", f"old{n}", "Old") for n in range(1501)
+        ])
+        self.store.append_changes(SERVER, WS_A, [self._ev(ago(1), "fresh", "Fresh")])
+        page = self.views.changes("v1:1000")
+        self.assertEqual([i["id"] for i in page["items"]], ["fresh"])
+        self.assertFalse(page["reset"])
+        self.assertEqual(self.store.query("SELECT COUNT(*) AS n FROM changes WHERE resource_id LIKE 'old%'")[0]["n"], 501)
+        everything = self.views.changes("v1:0")
+        self.assertTrue(all(i["id"] == "fresh" or not i["id"].startswith("old") for i in everything["items"]))
+
+    def test_reads_hide_run_rows_past_30_days_but_keep_other_kinds_to_90(self):
+        def ev(kind, at, rid):
+            return {"at": at, "kind": kind, "resource_id": rid, "payload": {}}
+        self.store.append_changes(SERVER, WS_A, [
+            ev("run", ago(31 * 24), f"run-old{n}") for n in range(1200)
+        ] + [
+            ev("issue_status", ago(31 * 24), "status-old"), ev("run", ago(24), "run-new"),
+        ])
+        by_seq = self.views.changes("v1:1100")
+        self.assertFalse(by_seq["reset"])
+        self.assertEqual([i["task_id"] for i in by_seq["items"] if i["kind"] == "run"], ["run-new"])
+        self.assertIn("status-old", [i["id"] for i in by_seq["items"] if i["kind"] == "issue_status"])
+        by_time = self.views.changes(ago(60 * 24))
+        self.assertEqual([i["task_id"] for i in by_time["items"] if i["kind"] == "run"], ["run-new"])
+        self.assertIn("status-old", [i["id"] for i in by_time["items"] if i["kind"] == "issue_status"])
+
 
 class AttentionTests(unittest.TestCase):
     def setUp(self):

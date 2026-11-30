@@ -351,24 +351,33 @@ class Store:
 
     def fetch_changes(
         self, server: str, *, after_seq: int | None, after_at: str | None, limit: int,
-        kind: str | None = None,
+        kind: str | None = None, horizon_iso: str | None = None, run_horizon_iso: str | None = None,
     ) -> dict[str, Any]:
         """Rows plus bounds from one locked snapshot. `after_at` filters by time; otherwise by seq.
 
         `kind` limits the page to one stored kind. Bounds stay global so a cursor still
-        means the same position in the whole log.
+        means the same position in the whole log. `horizon_iso` / `run_horizon_iso` hide rows
+        older than the retention horizon (run kinds use the second one), so a page never shows
+        expired rows while the capped prune is still catching up.
         """
+        where, params = ["server=?"], [server]
+        if kind:
+            where.append("kind=?")
+            params.append(kind)
+        if after_at is not None:
+            where.append("at>?")
+            params.append(after_at)
+        else:
+            where.append("seq>?")
+            params.append(-1 if after_seq is None else after_seq)
+        if horizon_iso is not None:
+            marks = ",".join("?" for _ in RUN_CHANGE_KINDS)
+            where.append(f"at >= CASE WHEN kind IN ({marks}) THEN ? ELSE ? END")
+            params += [*RUN_CHANGE_KINDS, horizon_iso if run_horizon_iso is None else run_horizon_iso, horizon_iso]
         with self._lock:
             tip, oldest = self._bounds(self._conn, server)
-            kind_sql = " AND kind=?" if kind else ""
-            if after_at is not None:
-                sql = f"SELECT * FROM changes WHERE server=?{kind_sql} AND at>? ORDER BY seq LIMIT ?"
-                params: tuple[Any, ...] = (server, kind, after_at, limit) if kind else (server, after_at, limit)
-            else:
-                sql = f"SELECT * FROM changes WHERE server=?{kind_sql} AND seq>? ORDER BY seq LIMIT ?"
-                seq = -1 if after_seq is None else after_seq
-                params = (server, kind, seq, limit) if kind else (server, seq, limit)
-            rows = [dict(r) for r in self._conn.execute(sql, params)]
+            sql = f"SELECT * FROM changes WHERE {' AND '.join(where)} ORDER BY seq LIMIT ?"
+            rows = [dict(r) for r in self._conn.execute(sql, (*params, limit))]
             return {"rows": rows, "tip": tip, "oldest": oldest}
 
     def _has_baseline(self, conn: sqlite3.Connection, server: str, workspace_id: str, resource: str) -> bool:

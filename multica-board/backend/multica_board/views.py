@@ -1065,10 +1065,9 @@ class Views:
         stored_kind = parse_kind(kind)
         mode, value = parse_since(since)
         horizon = _iso(_now() - timedelta(days=CHANGE_RETENTION_DAYS))
-        self.store.prune_changes(
-            self.server, horizon, run_before_iso=_iso(_now() - timedelta(days=RUN_CHANGE_RETENTION_DAYS)),
-            max_rows=PRUNE_BATCH_ROWS,
-        )
+        run_horizon = _iso(_now() - timedelta(days=RUN_CHANGE_RETENTION_DAYS))
+        self.store.prune_changes(self.server, horizon, run_before_iso=run_horizon, max_rows=PRUNE_BATCH_ROWS)
+        retention = {"horizon_iso": horizon, "run_horizon_iso": run_horizon}
 
         def envelope(items: list[dict[str, Any]], cursor: int, reset: bool, has_more: bool) -> dict[str, Any]:
             return {
@@ -1089,11 +1088,11 @@ class Views:
 
         if mode == "time":
             snap = self.store.fetch_changes(
-                self.server, after_seq=None, after_at=value, limit=limit + 1, kind=stored_kind
+                self.server, after_seq=None, after_at=value, limit=limit + 1, kind=stored_kind, **retention
             )
         else:
             snap = self.store.fetch_changes(
-                self.server, after_seq=value, after_at=None, limit=limit + 1, kind=stored_kind
+                self.server, after_seq=value, after_at=None, limit=limit + 1, kind=stored_kind, **retention
             )
             oldest = snap["oldest"]
             if value > snap["tip"] or (oldest is not None and oldest > value + 1):
