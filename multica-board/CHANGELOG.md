@@ -60,6 +60,8 @@
 
 ### 修复
 
+- 本地候选（未合并、未部署）：`/api/changes` 取游标边界时把 `MIN(seq), MAX(seq)` 拆成两条单聚合查询，避免同列组合在大表上退化为整段索引扫描并长时间占住全局锁拖慢其他读接口；返回值不变。（ACM-1044；无 PR；来源 ACM-1042）
+
 - 已合并、已部署：usage-collector 继续通过 codexbar 采集；失败时优先读取 stdout JSON 的 `error`/`message`，将脱敏后的真实错误写入日志与采集退出信息，并过滤 Grok Build 升级提示，避免升级提示掩盖故障；成功输出格式不变。（[PR #130](https://github.com/yicone/agents-lab/pull/130)；[合并提交 `07921e8`](https://github.com/yicone/agents-lab/commit/07921e8b631400800de09867e1524fa9b3dd5cc1)；ACM-642；部署 SHA `07921e8`（ff-only），2026-10-27 采集两轮 exit=0、errors=0、无回滚，据副调度回报，部署目录 HEAD 已核对，Grok 凭据过期自动恢复尚未验证）
 
 - 已合并、部署待核实：Skills 与证据清单冷启动时后台预热技能文档，升级探测整轮限时 18 秒；超时项明确显示「升级状态待补」，后续轮次补齐，避免首次请求长时间等待。（[PR #126](https://github.com/yicone/agents-lab/pull/126)；[合并提交 `8b08b0f`](https://github.com/yicone/agents-lab/commit/8b08b0f64641156c8e0d0db59a8c2f3c13e7ada5)；ACM-630）

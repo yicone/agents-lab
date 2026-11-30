@@ -375,9 +375,10 @@ class Store:
             )
 
     def _bounds(self, conn: sqlite3.Connection, server: str) -> tuple[int, int | None]:
-        row = conn.execute("SELECT MIN(seq) AS mn, MAX(seq) AS mx FROM changes WHERE server=?", (server,)).fetchone()
-        tip = 0 if row["mx"] is None else int(row["mx"])
-        oldest = None if row["mn"] is None else int(row["mn"])
+        mn = conn.execute("SELECT MIN(seq) FROM changes WHERE server=?", (server,)).fetchone()[0]
+        mx = conn.execute("SELECT MAX(seq) FROM changes WHERE server=?", (server,)).fetchone()[0]
+        tip = 0 if mx is None else int(mx)
+        oldest = None if mn is None else int(mn)
         return tip, oldest
 
     def record_sync(
