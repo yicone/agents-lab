@@ -187,6 +187,7 @@ def main():
                         file = OUT / f"{name}-{width}-{theme}.png"
                         page.screenshot(path=str(file), full_page=False)
                         check(f"shot {file.name}", file.stat().st_size > 1000, str(file.stat().st_size))
+            _overflow(page, check)
             browser.close()
     finally:
         httpd.shutdown()
@@ -195,6 +196,155 @@ def main():
     failed = [row for row in rows if row["result"] != "pass"]
     print(f"{len(rows) - len(failed)} pass, {len(failed)} fail")
     return 1 if failed else 0
+
+
+LAYER_OVERFLOW = """
+() => {
+  const root = document.documentElement;
+  const fits = (rect, box) => rect.right <= box.right + 2 && rect.left < box.right && rect.right > box.left;
+  const tables = [...document.querySelectorAll(".layer-table")].map((table) => {
+    const inner = [...table.querySelectorAll("table")].sort((a, b) => b.getBoundingClientRect().width - a.getBoundingClientRect().width)[0];
+    const header = inner.querySelector("thead th:last-child");
+    const box = () => table.getBoundingClientRect();
+    table.scrollLeft = Math.max(0, header.getBoundingClientRect().right - box().right);
+    const lastInside = fits(header.getBoundingClientRect(), box());
+    table.scrollLeft = 0;
+    return { sw: table.scrollWidth, cw: table.clientWidth, lastInside };
+  });
+  const token = [...document.querySelectorAll("td")].find((td) => (td.textContent || "").includes("NarrowLayer"));
+  const wrap = token.closest(".layer-table");
+  const range = document.createRange();
+  range.selectNodeContents(token);
+  const endRect = () => [...range.getClientRects()].at(-1);
+  wrap.scrollLeft = Math.max(0, endRect().right - wrap.getBoundingClientRect().right);
+  const tokenInside = fits(endRect(), wrap.getBoundingClientRect());
+  wrap.scrollLeft = 0;
+  return {
+    innerWidth: window.innerWidth,
+    clientWidth: root.clientWidth,
+    scrollWidth: root.scrollWidth,
+    tables,
+    tokenInside,
+    wide: tables.some((item) => item.sw > item.cw + 1),
+  };
+}
+"""
+
+
+DRAWER_OVERFLOW = """
+() => {
+  const read = () => {
+    const drawer = document.querySelector("#drawer");
+    const box = drawer.getBoundingClientRect();
+    const close = document.querySelector(".drawer-close").getBoundingClientRect();
+    const node = [...drawer.querySelectorAll(".mono")].find((el) => (el.textContent || "").includes("LocalLongSkill"));
+    const start = node.getBoundingClientRect();
+    drawer.scrollLeft = drawer.scrollWidth;
+    const end = node.getBoundingClientRect();
+    const scrolled = drawer.getBoundingClientRect();
+    const reached = end.right <= scrolled.right + 2 && end.left < scrolled.right;
+    drawer.scrollLeft = 0;
+    return {
+      x: Math.round(box.x),
+      right: Math.round(box.right),
+      width: Math.round(box.width),
+      sw: drawer.scrollWidth,
+      cw: drawer.clientWidth,
+      closeX: Math.round(close.x),
+      closeRight: Math.round(close.right),
+      innerWidth: window.innerWidth,
+      clientWidth: document.documentElement.clientWidth,
+      pageScroll: document.documentElement.scrollWidth,
+      pathX: Math.round(start.x),
+      pathRight: Math.round(end.right),
+      reached,
+    };
+  };
+  document.documentElement.style.scrollbarGutter = "";
+  const natural = read();
+  document.documentElement.style.scrollbarGutter = "stable";
+  const gutter = read();
+  document.documentElement.style.scrollbarGutter = "";
+  return { natural, gutter };
+}
+"""
+
+
+def _overflow(page, check):
+    origin = f"http://127.0.0.1:{PORT}/index.html?mock=layout-long"
+    for theme in ("light", "dark"):
+        page.emulate_media(color_scheme=theme)
+        for width, height in ((390, 844), (1440, 900)):
+            page.set_viewport_size({"width": width, "height": height})
+            page.goto(f"{origin}#/map/all?seg=all", wait_until="networkidle")
+            page.wait_for_selector(".layer-table th")
+            page.keyboard.press("Escape")
+            page.wait_for_function("() => document.querySelector('#drawer')?.hidden === true")
+            metrics = page.evaluate(LAYER_OVERFLOW)
+            label = f"B1 {width} {theme}"
+            check(
+                f"{label} page has no horizontal overflow",
+                metrics["scrollWidth"] <= metrics["clientWidth"],
+                f"scroll {metrics['scrollWidth']} client {metrics['clientWidth']}",
+            )
+            columns_ok = all(item["lastInside"] for item in metrics["tables"]) and metrics["tokenInside"]
+            if width == 390:
+                check(
+                    f"{label} columns scroll inside the table",
+                    metrics["wide"] and columns_ok,
+                    f"wide {metrics['wide']} token {metrics['tokenInside']} tables {metrics['tables']}",
+                )
+            else:
+                colors = page.evaluate(LAYER_COLORS)
+                check(
+                    f"G1 {theme} layer header stays panel-2 and group stays bg",
+                    colors["th"] == colors["panel2"] and colors["groupsTh"] == colors["panel2"] and colors["h3"] == colors["bg"] and colors["h3"] != colors["th"],
+                    f"{colors['th']} / {colors['h3']} vs {colors['panel2']} / {colors['bg']}",
+                )
+                top = page.locator("header.topbar").inner_text()
+                check(
+                    f"顶栏 {theme} still has the four sections",
+                    all(name in top for name in ("收件箱", "运行监控", "配置管理", "地图")),
+                    top.replace("\n", " ")[:80],
+                )
+                check(f"{label} last column visible", columns_ok, f"token {metrics['tokenInside']} tables {metrics['tables']}")
+            shot = OUT / f"b1-layers-{width}-{theme}.png"
+            page.screenshot(path=str(shot))
+            check(f"shot {shot.name}", shot.stat().st_size > 1000, str(shot.stat().st_size))
+
+            page.goto(f"{origin}#/configure/skills", wait_until="networkidle")
+            page.locator(".skill-row").first.click()
+            page.wait_for_selector("#drawer:not([hidden])")
+            page.wait_for_selector("#drawer .mono")
+            drawer = page.evaluate(DRAWER_OVERFLOW)
+            for kind in ("natural", "gutter"):
+                box = drawer[kind]
+                inside = box["x"] >= -1 and box["right"] <= box["innerWidth"] + 1 and box["closeX"] >= 0 and box["closeRight"] <= box["innerWidth"] + 1
+                check(
+                    f"B2 {width} {theme} {kind} drawer stays inside the viewport",
+                    inside and box["pathX"] >= -1 and box["reached"],
+                    f"x {box['x']} right {box['right']} close {box['closeX']}-{box['closeRight']} path {box['pathX']}->{box['pathRight']} sw {box['sw']}/{box['cw']}",
+                )
+                check(
+                    f"B2 {width} {theme} {kind} page has no horizontal overflow",
+                    box["pageScroll"] <= box["clientWidth"] + 1,
+                    f"scroll {box['pageScroll']} client {box['clientWidth']}",
+                )
+            shot = OUT / f"b2-drawer-{width}-{theme}.png"
+            page.screenshot(path=str(shot))
+            check(f"shot {shot.name}", shot.stat().st_size > 1000, str(shot.stat().st_size))
+            page.locator("#drawer .drawer-close").click()
+            page.wait_for_function("() => document.querySelector('#drawer').hidden === true")
+            check(f"B2 {width} {theme} drawer closes", page.locator("#drawer").is_hidden())
+
+    page.emulate_media(color_scheme="light")
+    page.set_viewport_size({"width": 1440, "height": 900})
+    page.goto(f"http://127.0.0.1:{PORT}/index.html?mock=mcp#/configure/mcp", wait_until="networkidle")
+    page.locator(".skill-row").first.click()
+    page.wait_for_selector("#drawer:not([hidden])")
+    page.locator("#drawer .drawer-close").click()
+    page.wait_for_function("() => document.querySelector('#drawer').hidden === true")
+    check("1440 MCP drawer opens and closes", page.locator("#drawer").is_hidden())
 
 
 def _open_skill(page):
