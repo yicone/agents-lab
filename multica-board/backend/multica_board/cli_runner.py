@@ -135,7 +135,7 @@ class CliRunner:
         env["GODEBUG"] = "tlsmlkem=0"
         return env
 
-    def run(self, args: list[str], workspace_id: str | None = None) -> CliResult:
+    def run(self, args: list[str], workspace_id: str | None = None, *, timeout_s: float | None = None) -> CliResult:
         assert_read_only(args)
         argv = [self.binary, "--profile", self.profile]
         if self.server_url:
@@ -150,7 +150,7 @@ class CliRunner:
         last: CliError | None = None
         for attempt in range(self.retries + 1):
             try:
-                return self._run_once(argv, identity_only=identity_only)
+                return self._run_once(argv, identity_only=identity_only, timeout_s=timeout_s)
             except CliError as exc:
                 last = exc
                 if not exc.transient or attempt == self.retries:
@@ -159,20 +159,21 @@ class CliRunner:
         assert last is not None
         raise last
 
-    def _run_once(self, argv: list[str], *, identity_only: bool = False) -> CliResult:
+    def _run_once(self, argv: list[str], *, identity_only: bool = False, timeout_s: float | None = None) -> CliResult:
+        limit = self.timeout_s if timeout_s is None else timeout_s
         try:
             with self._slots:
                 proc = self._exec(
                     argv,
                     capture_output=True,
                     text=True,
-                    timeout=self.timeout_s,
+                    timeout=limit,
                     env=self._env(),
                     cwd=neutral_cwd(),
                     stdin=subprocess.DEVNULL,
                 )
         except subprocess.TimeoutExpired:
-            raise CliError(f"timeout after {self.timeout_s:.0f}s", transient=True)
+            raise CliError(f"timeout after {limit:.0f}s", transient=True)
         except FileNotFoundError:
             raise CliError(f"multica CLI not found: {self.binary}")
 

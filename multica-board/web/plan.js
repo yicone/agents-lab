@@ -460,7 +460,7 @@ function fieldNodes(h, field, kind) {
   }
   if (field.old_known === false) return [h("span", { class: "muted", title: "旧值未知" }, "未知")];
   if (field.old_known === true && sameRaw(field.old, field.next)) {
-    return [h("span", { class: "muted", title: "设为当前值" }, "不变")];
+    return [h("span", { class: "muted", title: "新旧值相同" }, "无变化")];
   }
   const oldNode = isDefaultRaw(kind === "runtime" ? null : field.old) && kind !== "runtime"
     ? h("span", null, "默认", rawMark(field.old) ? h("span", { class: "plan-raw" }, rawMark(field.old)) : null)

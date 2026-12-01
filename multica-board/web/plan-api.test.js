@@ -7,9 +7,23 @@ const NOW = Date.parse("2026-10-19T03:00:00Z");
 const WS = "22222222-2222-4222-8222-222222222222";
 const AGENT = "33333333-3333-4333-8333-333333333333";
 const RUNTIME = "44444444-4444-4444-8444-444444444444";
+const OTHER_RUNTIME = "55555555-5555-4555-8555-555555555555";
 
 function vnode(tag, attrs, ...children) {
   return { tag, attrs: attrs || {}, children: children.flat(Infinity).filter((child) => child != null && child !== false) };
+}
+
+function bodyRows(tree, found = []) {
+  if (!tree || typeof tree !== "object") return found;
+  if (tree.tag === "tr" && (tree.children || []).some((child) => child && child.tag === "td")) found.push(tree);
+  for (const child of tree.children || []) bodyRows(child, found);
+  return found;
+}
+
+function cellText(tree, index) {
+  const row = bodyRows(tree)[0];
+  const cells = (row?.children || []).filter((child) => child && child.tag === "td");
+  return collectText(cells[index]).join("");
 }
 
 function b64(bytes) {
@@ -139,7 +153,11 @@ test("historical health, unread tasks, null archive, and equal values follow the
   assert.match(text, /历史快照，仅供审阅/);
   assert.match(text, /<server>/);
   assert.match(text, /声明 · 未验证/);
-  assert.match(text, /不变/);
+  assert.equal(cellText(review, 1), "无变化");
+  assert.equal(cellText(review, 3), "无变化");
+  assert.match(cellText(review, 2), /null/);
+  assert.match(cellText(review, 2), /""/);
+  assert.match(cellText(review, 2), /→/);
   assert.match(text, /未知/);
   assert.match(text, /null/);
   assert.match(text, /""/);
@@ -153,6 +171,22 @@ test("historical health, unread tasks, null archive, and equal values follow the
   assert.match(drawerText, /不表示没有任务/);
   assert.doesNotMatch(drawerText, /已穷尽|未穷尽|0 个任务/);
   assert.match(drawerText, /historical_snapshot/);
+});
+
+test("runtime set with a different id still shows the change", async () => {
+  const bytes = new Uint8Array([7, 8, 9]);
+  const hash = await sha256Hex(bytes);
+  const body = payload(bytes, hash, true);
+  const source = body.plan.payload.rows[0];
+  source.fields.runtime_id = { op: "set", old: RUNTIME, new: OTHER_RUNTIME, old_known: true };
+  source.target_runtime = { id: OTHER_RUNTIME, name: "Codex", provider: "codex", status: "online", last_seen_at: "2026-10-17T08:00:00Z" };
+  const { plan } = await mapPlanDetail(body);
+  const review = { children: renderPlanReview(vnode, { ...ctx, plan }) };
+  const runtime = cellText(review, 1);
+  assert.match(runtime, /Claude/);
+  assert.match(runtime, /Codex/);
+  assert.match(runtime, /→/);
+  assert.equal(runtime.includes("无变化"), false);
 });
 
 test("hash mismatch hides the row table even when the server marked it verified", async () => {

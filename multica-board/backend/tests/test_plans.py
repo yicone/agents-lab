@@ -148,6 +148,25 @@ class ContractTests(unittest.TestCase):
         row["fields"]["model"]["old_known"] = False
         self.assertEqual(decide(row, "live_cli")[0], "BLOCKED")
 
+    def test_pages_read_zero_rejects_nonempty_runs(self):
+        unread = make()["payload"]
+        unread["rows"][0]["activity"]["pages_read"] = 0
+        self.assertEqual(unread["rows"][0]["activity"]["runs"], [])
+        validate_payload(unread)
+
+        seen = snapshot()
+        seen["tasks"][0]["runs"] = [{"id": PID, "status": "completed", "created_at": DAY}]
+        nonempty = make(seen)["payload"]
+        activity = nonempty["rows"][0]["activity"]
+        self.assertEqual(activity["pages_read"], 1)
+        self.assertEqual(activity["tasks_seen"], 1)
+        validate_payload(nonempty)
+
+        forged = copy.deepcopy(nonempty)
+        forged["rows"][0]["activity"]["pages_read"] = 0
+        with self.assertRaisesRegex(ValueError, "pages_read=0 cannot include runs"):
+            validate_payload(forged)
+
     def test_meta_origin_resolves_cli_profile_without_pinning_collector(self):
         execute = Mock(return_value=subprocess.CompletedProcess([], 0,
             "Server:  https://API.Example.Test:443/\nUser: PRIVATE_IDENTITY\n", ""))
@@ -225,6 +244,68 @@ class ContractTests(unittest.TestCase):
         self.assertEqual(captured["status"], 200)
         self.assertIsNone(captured["body"]["server_identity"])
         self.assertIsNone(runner.server_url)
+
+    def test_startup_auth_status_timeout_is_capped_and_other_calls_stay_at_the_runner_budget(self):
+        from multica_board.__main__ import AUTH_STATUS_TIMEOUT_S, auth_status_timeout, cmd_serve
+        self.assertEqual(AUTH_STATUS_TIMEOUT_S, 10.0)
+        self.assertEqual(auth_status_timeout(60), 10.0)
+        self.assertEqual(auth_status_timeout(120), 10.0)
+        self.assertEqual(auth_status_timeout(4), 4.0)
+        identity = "Server:  https://API.Example.Test:443/\nUser: PRIVATE_IDENTITY\n"
+
+        def serve(timeout_s, status_stdout):
+            calls = []
+
+            def execute(argv, **kwargs):
+                calls.append((list(argv), kwargs.get("timeout")))
+                if "status" in argv:
+                    if status_stdout is None:
+                        raise subprocess.TimeoutExpired(argv, kwargs.get("timeout"))
+                    return subprocess.CompletedProcess(argv, 0, status_stdout, "")
+                return subprocess.CompletedProcess(argv, 0, "[]", "")
+
+            runner = CliRunner(profile="custom-profile", timeout_s=timeout_s, retries=0, _exec=execute)
+            captured = {}
+
+            class Server:
+                server_address = ("127.0.0.1", 0)
+
+                def __init__(self, host, port, views, **kwargs):
+                    captured["meta"] = views.meta()
+
+                def serve_forever(self):
+                    pass
+
+                def server_close(self):
+                    pass
+
+            with tempfile.TemporaryDirectory() as temp:
+                args = Mock(write_policy=None, profile="custom-profile", app_url="https://web.example.test",
+                            refresh=0, static_dir=None, host=["127.0.0.1"], allowed_host=None, port=0,
+                            db=Path(temp) / "board.sqlite", plan_dir=Path(temp) / "plans", mcp_every=5)
+                with patch("multica_board.__main__._runner", return_value=runner), \
+                     patch("multica_board.server.BoardServer", Server):
+                    self.assertEqual(cmd_serve(args), 0)
+            runner.run(["workspace", "list"])
+            return calls, captured, runner
+
+        calls, captured, runner = serve(60, identity)
+        auth = [item for item in calls if "status" in item[0]]
+        listed = [item for item in calls if "workspace" in item[0] and "list" in item[0]]
+        self.assertEqual([item[1] for item in auth], [10.0])
+        self.assertEqual(listed[0][1], 60.0)
+        self.assertEqual(captured["meta"]["server_identity"], ORIGIN)
+        self.assertNotIn("PRIVATE_IDENTITY", json.dumps(captured["meta"]))
+        self.assertIsNone(runner.server_url)
+        self.assertNotIn("--server-url", listed[0][0])
+
+        hung, hung_meta, _ = serve(60, None)
+        self.assertEqual([item[1] for item in hung if "status" in item[0]], [10.0])
+        self.assertIsNone(hung_meta["meta"]["server_identity"])
+
+        shorter, shorter_meta, _ = serve(4, identity)
+        self.assertEqual([item[1] for item in shorter if "status" in item[0]], [4.0])
+        self.assertEqual(shorter_meta["meta"]["server_identity"], ORIGIN)
 
     def test_archived_unknown_is_not_false(self):
         for agent in (None, {k: v for k, v in snapshot()["agents"][0].items() if k != "archived"}):

@@ -25,6 +25,9 @@ from .views import Views
 from .runtime_plan import DEFAULT_PLAN_DIR
 
 DEFAULT_PROFILE = "desktop-api.multica.ai"
+# Serve asks auth status only for a display origin, then starts even if it fails.
+# The collector's 60s budget (retried twice) would block listening on a hung CLI.
+AUTH_STATUS_TIMEOUT_S = 10.0
 DEFAULT_DB = Path.home() / ".multica-board" / "board.sqlite"
 DEFAULT_STATIC = Path(__file__).resolve().parents[2] / "web"
 
@@ -56,6 +59,11 @@ def _collect_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--mcp-every", type=int, default=5, help="re-read agent MCP bindings every N cycles (default 5)")
     p.add_argument("--max-cli", type=int, default=4, help="hard cap on concurrent multica CLI processes (default 4)")
     p.add_argument("--timeout", type=float, default=60.0, help="per CLI call timeout seconds")
+
+
+def auth_status_timeout(configured: float) -> float:
+    """Cap the startup auth status probe. An explicit shorter --timeout still wins."""
+    return min(float(configured), AUTH_STATUS_TIMEOUT_S)
 
 
 def _runner(a: argparse.Namespace) -> CliRunner:
@@ -133,7 +141,10 @@ def cmd_serve(a: argparse.Namespace) -> int:
     # and allow offline/cache-only startup when identity cannot be resolved.
     runner = _runner(a)
     try:
-        origin = runner.run(["auth", "status"]).data["server_identity"]
+        origin = runner.run(
+            ["auth", "status"],
+            timeout_s=auth_status_timeout(runner.timeout_s),
+        ).data["server_identity"]
     except (CliError, KeyError, TypeError):
         origin = None
     store = _open_store(a.db)
