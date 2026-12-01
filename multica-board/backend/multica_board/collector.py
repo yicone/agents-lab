@@ -16,7 +16,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from .changes import CHANGE_RETENTION_DAYS, diff_issues, diff_runtimes, events_for_tasks
+from .changes import CHANGE_RETENTION_DAYS, RUN_CHANGE_RETENTION_DAYS, diff_issues, diff_runtimes, events_for_tasks
 from .cli_runner import CliError, CliRunner
 from .mcp_local import McpContext, fingerprints, load_fingerprint_key, row_id
 from .mcp_summary import (
@@ -341,7 +341,11 @@ class Collector:
     # --- top level ------------------------------------------------------------
 
     def collect(self) -> dict[str, Any]:
-        self.store.prune_changes(self.server, iso(utcnow() - timedelta(days=CHANGE_RETENTION_DAYS)))
+        now = utcnow()
+        self.store.prune_changes(
+            self.server, iso(now - timedelta(days=CHANGE_RETENTION_DAYS)),
+            run_before_iso=iso(now - timedelta(days=RUN_CHANGE_RETENTION_DAYS)),
+        )
         started = iso(utcnow())
         try:
             res = self.runner.run(["workspace", "list"])

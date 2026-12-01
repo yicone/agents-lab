@@ -10,6 +10,8 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Callable, Iterable, Iterator
 
+from .changes import PRUNE_BATCH_ROWS, PRUNE_MAX_ROWS, RUN_CHANGE_KINDS
+
 SCHEMA_VERSION = 7
 TABLES = (
     "workspaces", "sync_status", "issues", "projects", "members", "agents", "runtimes", "tasks",
@@ -125,6 +127,7 @@ CREATE INDEX IF NOT EXISTS changes_server_seq ON changes (server, seq);
 CREATE INDEX IF NOT EXISTS changes_server_at ON changes (server, at, seq);
 CREATE INDEX IF NOT EXISTS changes_server_kind_seq ON changes (server, kind, seq);
 CREATE INDEX IF NOT EXISTS changes_server_kind_at ON changes (server, kind, at, seq);
+CREATE INDEX IF NOT EXISTS changes_server_workspace ON changes (server, workspace_id);
 CREATE TABLE IF NOT EXISTS change_baseline (
   server TEXT NOT NULL, workspace_id TEXT NOT NULL, resource TEXT NOT NULL,
   PRIMARY KEY (server, workspace_id, resource)
@@ -315,9 +318,32 @@ class Store:
         with self.tx() as conn:
             self._insert_changes(conn, server, workspace_id, events)
 
-    def prune_changes(self, server: str, before_iso: str) -> None:
-        with self.tx() as conn:
-            conn.execute("DELETE FROM changes WHERE server=? AND at < ?", (server, before_iso))
+    def prune_changes(
+        self, server: str, before_iso: str, *, run_before_iso: str | None = None,
+        batch_rows: int = PRUNE_BATCH_ROWS, max_rows: int = PRUNE_MAX_ROWS,
+    ) -> int:
+        """Delete changes older than `before_iso`, and run-kind ones older than `run_before_iso`.
+
+        Rows go in batches of `batch_rows`, one transaction each, so the store lock is free
+        between batches. At most `max_rows` go per call; the rest wait for the next call.
+        Returns the number of rows deleted.
+        """
+        phases = [(f"kind IN ({','.join('?' for _ in RUN_CHANGE_KINDS)}) AND at < ?", (*RUN_CHANGE_KINDS, run_before_iso))] \
+            if run_before_iso is not None else []
+        phases.append(("at < ?", (before_iso,)))
+        total = 0
+        for cond, args in phases:
+            while total < max_rows:
+                limit = min(batch_rows, max_rows - total)
+                with self.tx() as conn:
+                    n = conn.execute(
+                        f"DELETE FROM changes WHERE seq IN (SELECT seq FROM changes WHERE server=? AND {cond} LIMIT ?)",
+                        (server, *args, limit),
+                    ).rowcount
+                total += n
+                if n < limit:
+                    break
+        return total
 
     def change_bounds(self, server: str) -> tuple[int, int | None]:
         with self._lock:
@@ -325,24 +351,33 @@ class Store:
 
     def fetch_changes(
         self, server: str, *, after_seq: int | None, after_at: str | None, limit: int,
-        kind: str | None = None,
+        kind: str | None = None, horizon_iso: str | None = None, run_horizon_iso: str | None = None,
     ) -> dict[str, Any]:
         """Rows plus bounds from one locked snapshot. `after_at` filters by time; otherwise by seq.
 
         `kind` limits the page to one stored kind. Bounds stay global so a cursor still
-        means the same position in the whole log.
+        means the same position in the whole log. `horizon_iso` / `run_horizon_iso` hide rows
+        older than the retention horizon (run kinds use the second one), so a page never shows
+        expired rows while the capped prune is still catching up.
         """
+        where, params = ["server=?"], [server]
+        if kind:
+            where.append("kind=?")
+            params.append(kind)
+        if after_at is not None:
+            where.append("at>?")
+            params.append(after_at)
+        else:
+            where.append("seq>?")
+            params.append(-1 if after_seq is None else after_seq)
+        if horizon_iso is not None:
+            marks = ",".join("?" for _ in RUN_CHANGE_KINDS)
+            where.append(f"at >= CASE WHEN kind IN ({marks}) THEN ? ELSE ? END")
+            params += [*RUN_CHANGE_KINDS, horizon_iso if run_horizon_iso is None else run_horizon_iso, horizon_iso]
         with self._lock:
             tip, oldest = self._bounds(self._conn, server)
-            kind_sql = " AND kind=?" if kind else ""
-            if after_at is not None:
-                sql = f"SELECT * FROM changes WHERE server=?{kind_sql} AND at>? ORDER BY seq LIMIT ?"
-                params: tuple[Any, ...] = (server, kind, after_at, limit) if kind else (server, after_at, limit)
-            else:
-                sql = f"SELECT * FROM changes WHERE server=?{kind_sql} AND seq>? ORDER BY seq LIMIT ?"
-                seq = -1 if after_seq is None else after_seq
-                params = (server, kind, seq, limit) if kind else (server, seq, limit)
-            rows = [dict(r) for r in self._conn.execute(sql, params)]
+            sql = f"SELECT * FROM changes WHERE {' AND '.join(where)} ORDER BY seq LIMIT ?"
+            rows = [dict(r) for r in self._conn.execute(sql, (*params, limit))]
             return {"rows": rows, "tip": tip, "oldest": oldest}
 
     def _has_baseline(self, conn: sqlite3.Connection, server: str, workspace_id: str, resource: str) -> bool:

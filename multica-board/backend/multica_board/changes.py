@@ -1,7 +1,7 @@
 """Incremental change log policy for GET /api/changes.
 
 The first successful snapshot of a resource is a baseline and emits nothing.
-Later collects append only the deltas the contract lists. Retention is 90 days.
+Later collects append only the deltas the contract lists. Retention is 90 days, except `run` / `run_failed` at 30.
 """
 
 from __future__ import annotations
@@ -11,6 +11,12 @@ from datetime import datetime, timezone
 from typing import Any
 
 CHANGE_RETENTION_DAYS = 90
+RUN_CHANGE_RETENTION_DAYS = 30
+RUN_CHANGE_KINDS = ("run", "run_failed")
+# One delete transaction holds the store lock for at most this many rows.
+PRUNE_BATCH_ROWS = 1_000
+# One prune call (a collect cycle or an /api/changes request) deletes at most this many rows.
+PRUNE_MAX_ROWS = 50_000
 CHANGES_PAGE = 500
 SINCE_ERROR = "since must be an ISO-8601 UTC timestamp or a cursor"
 KIND_ERROR = "kind must be status, issue_status, assignee, issue_assignee, run, run_failed, or runtime"
