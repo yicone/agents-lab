@@ -220,6 +220,10 @@ def validate_payload(p):
             raise ValueError("invalid runs")
         if a["tasks_seen"] != len(a["runs"]):
             raise ValueError("task count mismatch")
+        # pages_read=0 means the task read failed, was refused, or was unusable.
+        # It is not an empty successful page, so it cannot carry observed runs.
+        if a["pages_read"] == 0 and a["runs"]:
+            raise ValueError("pages_read=0 cannot include runs")
         for run in a["runs"]:
             exact(run, ("status", "created_at"))
             text(run["status"])
