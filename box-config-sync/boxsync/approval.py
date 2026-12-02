@@ -88,9 +88,10 @@ def verify(reader, cli, state, *, issue, comment_id, action, digest, base, box,
         if not match or match.groups()[:4] != (action, digest, base, box):
             raise Refused('line_mismatch')
         expiry = timestamp(match[5])
-        if expiry > timestamp(expires_at) or now >= expiry:
+        if now >= expiry or not rollback and expiry > timestamp(expires_at):
             raise Refused('comment_out_of_window')
-        if not timestamp(created_at) <= timestamp(comment['created_at']) <= min(timestamp(expires_at), expiry, now):
+        upper = min(expiry, now) if rollback else min(timestamp(expires_at), expiry, now)
+        if not timestamp(created_at) <= timestamp(comment['created_at']) <= upper:
             raise Refused('comment_out_of_window')
         if type(comment.get('revision')) is not int or comment['revision'] != 1:
             raise Refused('comment_edited')

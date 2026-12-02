@@ -1,12 +1,11 @@
 """Explicit approved rollback with whole-tree and per-file comparisons.
 
-A rollback approval is bound to the successful audit ID and valid for at most
-24 hours from that audit. Expired apply plans do not grant rollback authority.
+A fresh rollback approval binds the successful audit ID. Its own expiry applies;
+the age of the audit/backup does not limit recovery authority.
 """
 import copy
 import os
 import re
-from datetime import timedelta
 from pathlib import Path
 import uuid
 
@@ -19,7 +18,7 @@ from .gitio import GitError, GitReader, LocalWriter
 from .plan import (_artifact_read, _sha, _tree, _live, _safe_files, validate_plan)
 from .safe_io import UnsafeIO, open_directory
 from .transaction import locked, relative, backup, mark_locked, mkdirs
-from .validation import parse_json, timestamp, InvalidDocument
+from .validation import parse_json, InvalidDocument
 
 
 def rollback(audit_id, reader, live, state, cli, *, issue, comment_id, action,
@@ -47,10 +46,9 @@ def rollback(audit_id, reader, live, state, cli, *, issue, comment_id, action,
             ensure_unlocked(state, plan)
             if (state / 'consumed' / ('rollback-' + audit_id)).exists():
                 raise Refused('rollback_consumed')
-            expires = (timestamp(original['time']) + timedelta(hours=24)).isoformat()
             entry['approval'] = verify(reader, cli, state, issue=issue, comment_id=comment_id,
                 action='rollback', digest=audit_id, base=base, box=box, created_at=original['time'],
-                expires_at=expires, now=now, rollback=True)
+                expires_at=None, now=now, rollback=True)
             alias = relative(original['backup_path'])
             if not re.fullmatch(r'backups/' + re.escape(plan['plan_id']) + r'/[0-9]{8}T[0-9]{6}\.[0-9]{6}Z-' + re.escape(audit_id), alias):
                 raise Refused('backup_mismatch')

@@ -15,7 +15,7 @@ from .plan import (_REPO, _sha, _tree, _live, _safe_files, _private_dir, _write,
 from .roots import BOX_ROOTS, BOX_STATE_DIR, BOX_HOST, fixture_roots
 from .safe_io import UnsafeIO, read_file, open_directory
 from .transaction import (Concurrent, locked, relative, mkdirs, write_file, recover,
-                          prune, backup, mark_locked, private_write, private_directory, preserve)
+                          prune, backup, mark_locked, private_write, private_directory, preserve, check_filesystem)
 from .validation import InvalidDocument, parse_json, timestamp
 
 
@@ -210,6 +210,7 @@ def apply_writeback(plan, reader, live, state, cli, *, issue, comment_id, action
     entry = audit.record(plan, issue, now=now)
     code, pairs, unlock_ids = 4, [], []
     state_check(state, live, reader.repo)
+    check_filesystem(live, state)
     with locked(state):
         try:
             check_plan(plan, state, action=action, digest=digest, base=base,

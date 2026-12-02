@@ -41,7 +41,36 @@ class FileApplyTests(ApplyFixture):
         self.approval(plan, comment_id=OTHER)
         self.assertEqual(self.apply(plan, comment_id=OTHER)[0], 4)
 
-    def test_new_file_link_conflict_preserves_external_file(self):
+    def test_new_link_conflict_through_full_cli_apply_preserves_external_file(self):
+        # Real plan and skill_guard approve the existing-file update. Publishing
+        # its replacement creates a new target link; no gate is mocked/relaxed.
+        plan = self.plan()
+        self.assertEqual(plan['gate']['state'], 'fallback')
+        self.approval(plan, created_at=self.now.isoformat())
+        real_link = os.link
+        injected = False
+        external = b'External newly created target during publication.\n'
+        def race(source, target, **kwargs):
+            nonlocal injected
+            if str(source).startswith('new-') and target == 'b.txt' and not injected:
+                self.assertFalse((self.live / 'example/b.txt').exists())
+                (self.live / 'example/b.txt').write_bytes(external)
+                injected = True
+            return real_link(source, target, **kwargs)
+        with patch('boxsync.transaction.os.link', side_effect=race):
+            code, entry = self.cli_apply(plan)
+        self.assertTrue(injected)
+        self.assertEqual((code, entry['result']), (8, 'concurrent_conflict'))
+        self.assertIsNotNone(entry['approval'])
+        self.assertTrue((self.state / entry['backup_path'] / 'backup-manifest.json').is_file())
+        self.assertTrue((self.state / 'consumed' / plan['plan_sha256']).is_file())
+        self.assertTrue((self.state / 'locked/grok-workflow:example').is_file())
+        self.assertEqual((self.live / 'example/b.txt').read_bytes(), external)
+        self.assertEqual((self.live / 'example/a.txt').read_bytes(), self.before['a.txt'])
+        self.assertTrue(any(p.read_bytes() == external for p in (self.state / 'lost').rglob('*') if p.is_file()))
+        self.assertEqual(json.loads((self.state / 'last-gate.json').read_bytes())['result'], 'pass')
+
+    def test_new_plan_file_remains_blocked_by_unchanged_skill_guard(self):
         (self.tracked / 'new.txt').write_bytes(b'Git created note.\n')
         self.commit()
         self.base = self.git('rev-parse', 'HEAD').stdout.decode().strip()
@@ -50,27 +79,11 @@ class FileApplyTests(ApplyFixture):
         self.reader = GitReader(self.repo, self.base)
         plan = self.plan(allow_create=True)
         self.approval(plan)
-        def race(stage, root, path):
-            if stage == 'before_install' and path == 'example/new.txt':
-                (root / path).write_bytes(b'External newly created file.\n')
-        # The existing skill_guard deliberately blocks all additions. Exercise
-        # the executor's create/link race after real fake-CLI owner verification;
-        # production apply must continue refusing the blocked plan.
-        self.assertEqual(self.apply(plan)[0], 4)
-        from boxsync.approval import verify
-        verify(self.reader, self.cli, self.state, issue='ACM-931', comment_id=COMMENT,
-               action=plan['action'], digest=plan['plan_sha256'], base=self.base, box='fixture',
-               created_at=plan['created_at'], expires_at=plan['expires_at'],
-               now=self.now + __import__('datetime').timedelta(seconds=2))
-        from boxsync.apply import run_files, pairs_for, target_records
-        from boxsync.audit import record
-        entry = record(plan, 'ACM-931')
-        entry['targets'] = target_records(plan, 'refused')
-        code = run_files(pairs_for(plan, self.reader, self.live), self.live, self.state, entry, hook=race)
-        self.assertEqual(code, 8)
-        self.assertEqual((self.live / 'example/new.txt').read_bytes(), b'External newly created file.\n')
-        for path, body in self.before.items():
-            self.assertEqual((self.live / 'example' / path).read_bytes(), body)
+        self.assertEqual(plan['gate']['state'], 'block')
+        code, entry = self.cli_apply(plan)
+        self.assertEqual((code, entry['reason']), (4, 'gate_blocked'))
+        self.assertFalse((self.state / 'backups').exists())
+        self.assertEqual(_live(self.live / 'example'), self.before)
 
     def test_recovery_only_restores_files_still_matching_tool_output(self):
         plan = self.plan()

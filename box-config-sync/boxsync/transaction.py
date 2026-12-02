@@ -107,6 +107,20 @@ def preserve(state, audit_id, data):
     private_write(dest / str(uuid.uuid4()), data)
 
 
+def preserve_staged(staging, name, state, audit_id):
+    """Retain the inode itself when an external writer may still hold its fd.
+
+    This also preserves oversized/unstable external writes without reading them
+    through the ordinary workflow size limit.
+    """
+    private_directory(state / 'lost')
+    dest = state / 'lost' / audit_id
+    private_directory(dest)
+    with open_directory(dest) as lost:
+        os.link(name, str(uuid.uuid4()), src_dir_fd=staging, dst_dir_fd=lost, follow_symlinks=False)
+        os.fsync(lost)
+
+
 def mark_locked(state, ids):
     private_directory(state / 'locked')
     for name in ids:
@@ -116,14 +130,36 @@ def mark_locked(state, ids):
             private_write(path, b'concurrent_or_incomplete_recovery\n')
 
 
+def check_filesystem(root, state):
+    """Private staging must support same-filesystem rename/link before mutation."""
+    with open_directory(root) as target, open_directory(state) as private:
+        if os.fstat(target).st_dev != os.fstat(private).st_dev:
+            raise Refused('staging_cross_device')
+
+
 def write_file(root, path, before, after, state, audit_id, changed, *, hook=None):
-    """CAS-like file write; changed is updated before any fallible readback."""
+    """Publish by exclusive link from private staging, never a skill temp file.
+
+    For updates, move the checked old inode into private staging before linking
+    the replacement. The target can briefly be absent; a competing creator wins
+    the exclusive link and is never overwritten. This is not atomic replacement.
+    """
     relative(path)
+    check_filesystem(root, state)
+    scratch = state / 'transactions'
+    private_directory(scratch)
+    scratch = scratch / audit_id
+    private_directory(scratch)
     dest = root / path
-    with open_directory(dest.parent) as parent:
+    with open_directory(dest.parent) as parent, open_directory(scratch) as staging:
+        if os.fstat(parent).st_dev != os.fstat(staging).st_dev:
+            raise OSError('staging_cross_device')
         old = None
-        temp = '.boxsync-' + str(uuid.uuid4())
-        trash = None
+        staged = 'new-' + str(uuid.uuid4())
+        retired = 'old-' + str(uuid.uuid4())
+        moved = False
+        index = None
+        cleanup_retired = True
         try:
             if before is not None:
                 try:
@@ -141,55 +177,61 @@ def write_file(root, path, before, after, state, audit_id, changed, *, hook=None
                 else:
                     raise Concurrent()
             if after is not None:
-                fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=parent)
+                fd = os.open(staged, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+                             0o600, dir_fd=staging)
                 with os.fdopen(fd, 'wb') as out:
                     out.write(after)
                     out.flush()
                     os.fsync(out.fileno())
+                os.fsync(staging)
             if old is not None:
                 named = os.stat(dest.name, dir_fd=parent, follow_symlinks=False)
                 if _signature(sig) != _signature(os.fstat(old)) or (sig.st_dev, sig.st_ino) != (named.st_dev, named.st_ino):
                     raise Concurrent()
             if hook:
                 hook('before_install', root, path)
-            if after is None:
-                trash = temp
-                os.rename(dest.name, trash, src_dir_fd=parent, dst_dir_fd=parent)
-                moved = os.stat(trash, dir_fd=parent, follow_symlinks=False)
-                if (moved.st_dev, moved.st_ino) != (sig.st_dev, sig.st_ino):
-                    external = read_at(parent, trash)
+            if old is not None:
+                os.rename(dest.name, retired, src_dir_fd=parent, dst_dir_fd=staging)
+                moved = True
+                index = len(changed)
+                changed.append((root, path, before, None))
+                os.fsync(staging)
+                os.fsync(parent)
+                info = os.stat(retired, dir_fd=staging, follow_symlinks=False)
+                if (info.st_dev, info.st_ino) != (sig.st_dev, sig.st_ino):
+                    external = read_at(staging, retired)
                     if external.state == 'observed':
                         preserve(state, audit_id, external.data)
                     try:
-                        os.link(trash, dest.name, src_dir_fd=parent, dst_dir_fd=parent, follow_symlinks=False)
+                        os.link(retired, dest.name, src_dir_fd=staging, dst_dir_fd=parent, follow_symlinks=False)
                     except FileExistsError:
                         pass
                     raise Concurrent()
-            elif before is None:
+            if after is not None:
+                if hook:
+                    hook('before_link', root, path)
                 try:
-                    os.link(temp, dest.name, src_dir_fd=parent, dst_dir_fd=parent, follow_symlinks=False)
+                    os.link(staged, dest.name, src_dir_fd=staging, dst_dir_fd=parent, follow_symlinks=False)
                 except FileExistsError:
+                    external = read_at(parent, dest.name)
+                    if external.state == 'observed':
+                        preserve(state, audit_id, external.data)
                     raise Concurrent() from None
-                os.unlink(temp, dir_fd=parent)
-            else:
-                os.replace(temp, dest.name, src_dir_fd=parent, dst_dir_fd=parent)
-            changed.append((root, path, before, after))
+                if index is None:
+                    changed.append((root, path, before, after))
+                else:
+                    changed[index] = (root, path, before, after)
+                os.unlink(staged, dir_fd=staging)
             os.fsync(parent)
             if hook:
                 hook('after_install', root, path)
             if old is not None:
-                # replace/unlink legitimately changes ctime/nlink on the old inode.
-                # Pre-install compares all metadata; post-install compares bytes,
-                # mtime and size so an old-inode write is still detected.
+                # rename changes ctime. Bytes, size and mtime still identify an
+                # external write to the held old inode across the publish window.
                 post = os.fstat(old)
                 body = _bytes(old)
                 if (post.st_size, post.st_mtime_ns, _sha(body)) != (sig.st_size, sig.st_mtime_ns, _sha(before)):
                     preserve(state, audit_id, body)
-                    if trash:
-                        try:
-                            os.link(trash, dest.name, src_dir_fd=parent, dst_dir_fd=parent, follow_symlinks=False)
-                        except FileExistsError:
-                            pass
                     raise Concurrent()
             current = read_at(parent, dest.name)
             if (after is None and current.state != 'absent') or (after is not None and
@@ -198,14 +240,29 @@ def write_file(root, path, before, after, state, audit_id, changed, *, hook=None
                     preserve(state, audit_id, current.data)
                 raise Concurrent()
         finally:
-            if old is not None:
-                os.close(old)
-            for name in (temp, trash):
-                if name:
+            # Even a link/I/O failure must not discard external old-inode bytes.
+            try:
+                if moved and old is not None:
                     try:
-                        os.unlink(name, dir_fd=parent)
+                        external_changed = _bytes(old) != before
+                    except Concurrent:
+                        external_changed = True
+                    if external_changed:
+                        # If preservation fails, keep the retired file in private
+                        # staging rather than unlinking the only remaining name.
+                        cleanup_retired = False
+                        preserve_staged(staging, retired, state, audit_id)
+                        cleanup_retired = True
+                        raise Concurrent()
+            finally:
+                if old is not None:
+                    os.close(old)
+                for name in (staged, retired) if cleanup_retired else (staged,):
+                    try:
+                        os.unlink(name, dir_fd=staging)
                     except FileNotFoundError:
                         pass
+                os.fsync(staging)
 
 
 def recover(changed, state, audit_id, *, hook=None):
