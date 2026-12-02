@@ -62,7 +62,7 @@
       "workspace_slug": "acm-lab",
       "workspace_name": "ACM Lab",
       "id": "4f2ffa51-501a-4b4a-bd85-a88ab9b9cb89",
-      "name": "UI 设计师 · Cursor",
+      "name": "UI 设计师 · Cursor Opus",
       "path": "agents/acm-lab/4f2ffa51-501a-4b4a-bd85-a88ab9b9cb89.md"
     },
     {
@@ -86,7 +86,7 @@
       "workspace_slug": "acm-lab",
       "workspace_name": "ACM Lab",
       "id": "cae9af99-b8c9-41bc-859b-62ac3f052acc",
-      "name": "视觉设计师·Antigravity",
+      "name": "UI 设计师 · Antigravity Argon",
       "path": "agents/acm-lab/cae9af99-b8c9-41bc-859b-62ac3f052acc.md"
     },
     {
@@ -158,7 +158,7 @@
       "workspace_slug": "acm-lab",
       "workspace_name": "ACM Lab",
       "id": "ac704b6e-3fed-48c8-a1cb-8042a7262f7a",
-      "name": "UI 设计师 · Antigravity",
+      "name": "UI 设计师 · Antigravity Opus",
       "path": "agents/acm-lab/ac704b6e-3fed-48c8-a1cb-8042a7262f7a.md"
     },
     {
@@ -174,7 +174,7 @@
       "workspace_slug": "acm-lab",
       "workspace_name": "ACM Lab",
       "id": "26fa49a0-1ea5-4e21-9dbb-3bac37f34a64",
-      "name": "调研 · Grok",
+      "name": "调研 · Cursor Grok",
       "path": "agents/acm-lab/26fa49a0-1ea5-4e21-9dbb-3bac37f34a64.md"
     },
     {
@@ -182,7 +182,7 @@
       "workspace_slug": "acm-lab",
       "workspace_name": "ACM Lab",
       "id": "0504cfc0-068f-41ba-be02-3ea6d48ce78a",
-      "name": "产品体验研究员 · Grok",
+      "name": "产品体验研究员 · Cursor Grok",
       "path": "agents/acm-lab/0504cfc0-068f-41ba-be02-3ea6d48ce78a.md"
     },
     {
@@ -190,7 +190,7 @@
       "workspace_slug": "acm-lab",
       "workspace_name": "ACM Lab",
       "id": "b7ec8c67-18bb-441c-b84b-7d0c77be70b1",
-      "name": "运维部署 · Devin free",
+      "name": "DevOps · Devin free",
       "path": "agents/acm-lab/b7ec8c67-18bb-441c-b84b-7d0c77be70b1.md"
     },
     {
@@ -200,6 +200,46 @@
       "id": "b58801e3-4372-4a4b-aa35-7d4fc931596a",
       "name": "Builder · Devin fusion+",
       "path": "agents/acm-lab/b58801e3-4372-4a4b-aa35-7d4fc931596a.md"
+    },
+    {
+      "workspace_id": "8ebc87ea-27f2-42c4-90f6-24a04e64d3f5",
+      "workspace_slug": "acm-lab",
+      "workspace_name": "ACM Lab",
+      "id": "abc6436e-ea28-44e2-b5ac-d2b057be31ab",
+      "name": "Builder · Cursor Opus",
+      "path": "agents/acm-lab/abc6436e-ea28-44e2-b5ac-d2b057be31ab.md"
+    },
+    {
+      "workspace_id": "8ebc87ea-27f2-42c4-90f6-24a04e64d3f5",
+      "workspace_slug": "acm-lab",
+      "workspace_name": "ACM Lab",
+      "id": "84121330-5da9-4637-a1a9-9297235266f9",
+      "name": "Reviewer · Devin Opus",
+      "path": "agents/acm-lab/84121330-5da9-4637-a1a9-9297235266f9.md"
+    },
+    {
+      "workspace_id": "8ebc87ea-27f2-42c4-90f6-24a04e64d3f5",
+      "workspace_slug": "acm-lab",
+      "workspace_name": "ACM Lab",
+      "id": "f39a512a-4659-4add-8661-9fd828565b61",
+      "name": "UI 设计师 · Astra",
+      "path": "agents/acm-lab/f39a512a-4659-4add-8661-9fd828565b61.md"
+    },
+    {
+      "workspace_id": "8ebc87ea-27f2-42c4-90f6-24a04e64d3f5",
+      "workspace_slug": "acm-lab",
+      "workspace_name": "ACM Lab",
+      "id": "55a9164f-ddd3-4ca8-a6a5-13b14e2e6bca",
+      "name": "调研 · Codex",
+      "path": "agents/acm-lab/55a9164f-ddd3-4ca8-a6a5-13b14e2e6bca.md"
+    },
+    {
+      "workspace_id": "8ebc87ea-27f2-42c4-90f6-24a04e64d3f5",
+      "workspace_slug": "acm-lab",
+      "workspace_name": "ACM Lab",
+      "id": "d552341e-40a2-444c-9105-dc0db30a16dd",
+      "name": "DevOps · Antigravity",
+      "path": "agents/acm-lab/d552341e-40a2-444c-9105-dc0db30a16dd.md"
     }
   ],
   "bots": [
