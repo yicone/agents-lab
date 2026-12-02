@@ -46,7 +46,7 @@
     },
     {
       "id": "597dbdb3-ec21-4092-a2ad-0524d1caf3c3",
-      "name": "信息获取 Bot",
+      "name": "信息管线运维",
       "skills": [
         "agent-steward-getting-started",
         "AI 商城产品 PM 上手",
@@ -102,7 +102,7 @@
     },
     {
       "id": "f8e3aff8-ceb1-4558-b782-b558b91407aa",
-      "name": "macOS",
+      "name": "macOS 运维",
       "skills": [
         "agent-steward-getting-started",
         "AI 商城产品 PM 上手",
@@ -130,7 +130,7 @@
     },
     {
       "id": "3a5815fa-4747-4dc6-b34e-280f26bbd701",
-      "name": "SaaS DNS Bot",
+      "name": "云平台与 DNS 运维",
       "skills": [
         "agent-steward-getting-started",
         "AI 商城产品 PM 上手",
@@ -172,7 +172,7 @@
     },
     {
       "id": "6cf9727c-1a08-4efa-bd9f-e33d41148a19",
-      "name": "English Study Assistant Bot",
+      "name": "英语陪练",
       "skills": [
         "agent-steward-getting-started",
         "AI 商城产品 PM 上手",
@@ -214,7 +214,7 @@
     },
     {
       "id": "63ba4c28-58f8-4019-8668-c8345e9c460a",
-      "name": "存储与备份",
+      "name": "存储与备份运维",
       "skills": [
         "agent-steward-getting-started",
         "AI 商城产品 PM 上手",
@@ -228,7 +228,7 @@
     },
     {
       "id": "b6d2d688-588d-447e-ac28-805c03cb6a5b",
-      "name": "Notebook",
+      "name": "笔记库管家",
       "skills": [
         "agent-steward-getting-started",
         "AI 商城产品 PM 上手",
@@ -256,7 +256,7 @@
     },
     {
       "id": "1a59f518-d6b1-4665-9b2e-769ffff1907f",
-      "name": "小红书文案 Bot",
+      "name": "小红书文案",
       "skills": [
         "agent-steward-getting-started",
         "AI 商城产品 PM 上手",
@@ -284,7 +284,7 @@
     },
     {
       "id": "4ff20134-3be8-497a-857e-ff79d7f47e94",
-      "name": "UI 平面设计 Bot",
+      "name": "品牌视觉设计",
       "skills": [
         "agent-steward-getting-started",
         "AI 商城产品 PM 上手",
@@ -298,7 +298,7 @@
     },
     {
       "id": "57be16ea-6d90-4483-8e2a-d806b9722848",
-      "name": "Stock",
+      "name": "美股投顾",
       "skills": [
         "agent-steward-getting-started",
         "AI 商城产品 PM 上手",
@@ -368,7 +368,7 @@
     },
     {
       "id": "d167e79b-b889-4192-a83b-dc56f854a55e",
-      "name": "3D 打印 Bot",
+      "name": "3D 打印管家",
       "skills": [
         "agent-steward-getting-started",
         "AI 商城产品 PM 上手",
