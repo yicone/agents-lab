@@ -232,6 +232,14 @@
       "id": "55a9164f-ddd3-4ca8-a6a5-13b14e2e6bca",
       "name": "调研 · Codex",
       "path": "agents/acm-lab/55a9164f-ddd3-4ca8-a6a5-13b14e2e6bca.md"
+    },
+    {
+      "workspace_id": "8ebc87ea-27f2-42c4-90f6-24a04e64d3f5",
+      "workspace_slug": "acm-lab",
+      "workspace_name": "ACM Lab",
+      "id": "d552341e-40a2-444c-9105-dc0db30a16dd",
+      "name": "DevOps · Antigravity",
+      "path": "agents/acm-lab/d552341e-40a2-444c-9105-dc0db30a16dd.md"
     }
   ],
   "bots": [
