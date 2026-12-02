@@ -58,7 +58,7 @@
       "routine": "Multica 状态提醒"
     },
     "english-study": {
-      "bot": "English Study Assistant Bot",
+      "bot": "英语陪练",
       "bot_id": "6cf9727c-1a08-4efa-bd9f-e33d41148a19",
       "routine": "Multica 状态提醒"
     },
@@ -98,7 +98,7 @@
       "routine": "Multica 状态提醒"
     },
     "info-pipeline": {
-      "bot": "信息获取 Bot",
+      "bot": "信息管线运维",
       "bot_id": "597dbdb3-ec21-4092-a2ad-0524d1caf3c3",
       "routine": "Multica 状态提醒"
     },
@@ -108,7 +108,7 @@
       "routine": "Multica 状态提醒"
     },
     "storage-backup": {
-      "bot": "存储与备份",
+      "bot": "存储与备份运维",
       "bot_id": "63ba4c28-58f8-4019-8668-c8345e9c460a",
       "routine": "Multica 状态提醒"
     }
@@ -212,7 +212,7 @@
     },
     "english-study": {
       "endpoint_ref": "english-study",
-      "bot": "English Study Assistant Bot",
+      "bot": "英语陪练",
       "bot_id": "6cf9727c-1a08-4efa-bd9f-e33d41148a19"
     },
     "sprout-coach": {
@@ -229,7 +229,7 @@
     },
     "news-for-me": {
       "endpoint_ref": "info-pipeline",
-      "bot": "信息获取 Bot",
+      "bot": "信息管线运维",
       "bot_id": "597dbdb3-ec21-4092-a2ad-0524d1caf3c3"
     },
     "podcast-foundry": {
@@ -244,7 +244,7 @@
     },
     "storage-backup": {
       "endpoint_ref": "storage-backup",
-      "bot": "存储与备份",
+      "bot": "存储与备份运维",
       "bot_id": "63ba4c28-58f8-4019-8668-c8345e9c460a"
     }
   }
