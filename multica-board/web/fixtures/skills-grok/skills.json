@@ -4584,7 +4584,7 @@
         "label": "Grok Bot",
         "path": "instructions-governance/grok-bots-manifest.json",
         "state": "ok",
-        "detail": "Git 清单 · 31 个 Bot · 8 个技能名称；实测与推断见各条提示",
+        "detail": "Git 清单 · 32 个 Bot · 8 个技能名称；实测与推断见各条提示",
         "collected_at": "2026-10-22T17:43:37Z"
       }
     ]
