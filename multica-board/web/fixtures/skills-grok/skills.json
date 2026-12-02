@@ -1513,29 +1513,41 @@
       "source_label": "Grok Bot",
       "scope": "bot",
       "channel_label": "Grok Bot",
-      "channel_detail": "Agent Steward、EO-PM、ClipVibe PM、English Study Assistant Bot、Healthcare、macOS、macOS 执委会、Multica 转发、Notebook、Product Researcher、SaaS DNS Bot、Stock、UI 平面设计 Bot、X 运营、个人品牌 PM、信息获取 Bot、存储、小秘书、小红书文案 Bot、支付方式 Bot、爱买 AI PM、网络管家、育儿辅导",
+      "channel_detail": "Agent Steward · Agent 基建总管、EO-PM · Elder Oasis PM、3D 打印管家、Agent 研究主管、Atlas PM、ClipVibe PM、Healthcare、macOS 执委会、macOS 运维、Multica 转发、Multica 运维、Product Researcher、X 运营、个人品牌 PM、云平台与 DNS 运维、信息管线运维、品牌视觉设计、存储与备份运维、小秘书 · Todo、小红书文案、支付方式 Bot · Payment methods、爱买 AI PM、笔记库管家、网络管家、美股投顾、育儿辅导、英语陪练",
       "grok_bots": [
         {
           "id": "9cb8bf94-4ca4-4e1e-81f9-b174b5e0a985",
-          "name": "Agent Steward",
+          "name": "Agent Steward · Agent 基建总管",
           "evidence_state": "observed",
           "evidence_label": "ACM-298 已实测（历史证据）"
         },
         {
           "id": "218f6ebc-7d91-49f9-851d-d533d6a38d87",
-          "name": "EO-PM",
+          "name": "EO-PM · Elder Oasis PM",
           "evidence_state": "observed",
           "evidence_label": "ACM-298 已实测（历史证据）"
         },
         {
-          "id": "3dc41a7c-b376-461e-975d-a3ee8846d5cc",
-          "name": "ClipVibe PM",
+          "id": "d167e79b-b889-4192-a83b-dc56f854a55e",
+          "name": "3D 打印管家",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
-          "id": "6cf9727c-1a08-4efa-bd9f-e33d41148a19",
-          "name": "English Study Assistant Bot",
+          "id": "87063b4c-1fb0-4f54-a43e-8c53fa544617",
+          "name": "Agent 研究主管",
+          "evidence_state": "inferred",
+          "evidence_label": "按共享机制推断，未逐一实测"
+        },
+        {
+          "id": "1ec8a0b4-0ff4-43e1-bd06-18f76113283d",
+          "name": "Atlas PM",
+          "evidence_state": "inferred",
+          "evidence_label": "按共享机制推断，未逐一实测"
+        },
+        {
+          "id": "3dc41a7c-b376-461e-975d-a3ee8846d5cc",
+          "name": "ClipVibe PM",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
@@ -1546,14 +1558,14 @@
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
-          "id": "f8e3aff8-ceb1-4558-b782-b558b91407aa",
-          "name": "macOS",
+          "id": "27dc4c84-21d9-417f-8e7a-b98fc7c7ae00",
+          "name": "macOS 执委会",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
-          "id": "27dc4c84-21d9-417f-8e7a-b98fc7c7ae00",
-          "name": "macOS 执委会",
+          "id": "f8e3aff8-ceb1-4558-b782-b558b91407aa",
+          "name": "macOS 运维",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
@@ -1564,32 +1576,14 @@
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
-          "id": "b6d2d688-588d-447e-ac28-805c03cb6a5b",
-          "name": "Notebook",
+          "id": "02dfc706-356d-4348-b46b-975f404256ed",
+          "name": "Multica 运维",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
           "id": "f49216ec-c7be-4f72-9a04-c0ebd5345b49",
           "name": "Product Researcher",
-          "evidence_state": "inferred",
-          "evidence_label": "按共享机制推断，未逐一实测"
-        },
-        {
-          "id": "3a5815fa-4747-4dc6-b34e-280f26bbd701",
-          "name": "SaaS DNS Bot",
-          "evidence_state": "inferred",
-          "evidence_label": "按共享机制推断，未逐一实测"
-        },
-        {
-          "id": "57be16ea-6d90-4483-8e2a-d806b9722848",
-          "name": "Stock",
-          "evidence_state": "inferred",
-          "evidence_label": "按共享机制推断，未逐一实测"
-        },
-        {
-          "id": "4ff20134-3be8-497a-857e-ff79d7f47e94",
-          "name": "UI 平面设计 Bot",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
@@ -1606,32 +1600,44 @@
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
+          "id": "3a5815fa-4747-4dc6-b34e-280f26bbd701",
+          "name": "云平台与 DNS 运维",
+          "evidence_state": "inferred",
+          "evidence_label": "按共享机制推断，未逐一实测"
+        },
+        {
           "id": "597dbdb3-ec21-4092-a2ad-0524d1caf3c3",
-          "name": "信息获取 Bot",
+          "name": "信息管线运维",
+          "evidence_state": "inferred",
+          "evidence_label": "按共享机制推断，未逐一实测"
+        },
+        {
+          "id": "4ff20134-3be8-497a-857e-ff79d7f47e94",
+          "name": "品牌视觉设计",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
           "id": "63ba4c28-58f8-4019-8668-c8345e9c460a",
-          "name": "存储与备份",
+          "name": "存储与备份运维",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
           "id": "5608ae9a-3068-4b5d-baa8-b461908548c8",
-          "name": "小秘书",
+          "name": "小秘书 · Todo",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
           "id": "1a59f518-d6b1-4665-9b2e-769ffff1907f",
-          "name": "小红书文案 Bot",
+          "name": "小红书文案",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
           "id": "47978533-56ba-4b34-a1fb-3779505a2738",
-          "name": "支付方式 Bot",
+          "name": "支付方式 Bot · Payment methods",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
@@ -1642,8 +1648,20 @@
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
+          "id": "b6d2d688-588d-447e-ac28-805c03cb6a5b",
+          "name": "笔记库管家",
+          "evidence_state": "inferred",
+          "evidence_label": "按共享机制推断，未逐一实测"
+        },
+        {
           "id": "a1ecdba8-0f91-473f-b9b7-d941db9f426c",
           "name": "网络管家",
+          "evidence_state": "inferred",
+          "evidence_label": "按共享机制推断，未逐一实测"
+        },
+        {
+          "id": "57be16ea-6d90-4483-8e2a-d806b9722848",
+          "name": "美股投顾",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
@@ -1652,9 +1670,15 @@
           "name": "育儿辅导",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
+        },
+        {
+          "id": "6cf9727c-1a08-4efa-bd9f-e33d41148a19",
+          "name": "英语陪练",
+          "evidence_state": "inferred",
+          "evidence_label": "按共享机制推断，未逐一实测"
         }
       ],
-      "evidence_detail": "Agent Steward、EO-PM：ACM-298 已实测（历史证据）；其余 21 个 Bot 按共享机制推断，未逐一实测。不代表当前会话加载。",
+      "evidence_detail": "Agent Steward · Agent 基建总管、EO-PM · Elder Oasis PM：ACM-298 已实测（历史证据）；其余 25 个 Bot 按共享机制推断，未逐一实测。不代表当前会话加载。",
       "manifest_path": "instructions-governance/grok-bots-manifest.json",
       "content": {
         "state": "not_applicable",
@@ -1804,29 +1828,41 @@
       "source_label": "Grok Bot",
       "scope": "bot",
       "channel_label": "Grok Bot",
-      "channel_detail": "Agent Steward、EO-PM、ClipVibe PM、English Study Assistant Bot、Healthcare、macOS、macOS 执委会、Multica 转发、Notebook、Product Researcher、SaaS DNS Bot、Stock、UI 平面设计 Bot、X 运营、个人品牌 PM、信息获取 Bot、存储、小秘书、小红书文案 Bot、支付方式 Bot、爱买 AI PM、网络管家、育儿辅导",
+      "channel_detail": "Agent Steward · Agent 基建总管、EO-PM · Elder Oasis PM、3D 打印管家、Agent 研究主管、Atlas PM、ClipVibe PM、Healthcare、macOS 执委会、macOS 运维、Multica 转发、Multica 运维、Product Researcher、X 运营、个人品牌 PM、云平台与 DNS 运维、信息管线运维、品牌视觉设计、存储与备份运维、小秘书 · Todo、小红书文案、支付方式 Bot · Payment methods、爱买 AI PM、笔记库管家、网络管家、美股投顾、育儿辅导、英语陪练",
       "grok_bots": [
         {
           "id": "9cb8bf94-4ca4-4e1e-81f9-b174b5e0a985",
-          "name": "Agent Steward",
+          "name": "Agent Steward · Agent 基建总管",
           "evidence_state": "observed",
           "evidence_label": "ACM-298 已实测（历史证据）"
         },
         {
           "id": "218f6ebc-7d91-49f9-851d-d533d6a38d87",
-          "name": "EO-PM",
+          "name": "EO-PM · Elder Oasis PM",
           "evidence_state": "observed",
           "evidence_label": "ACM-298 已实测（历史证据）"
         },
         {
-          "id": "3dc41a7c-b376-461e-975d-a3ee8846d5cc",
-          "name": "ClipVibe PM",
+          "id": "d167e79b-b889-4192-a83b-dc56f854a55e",
+          "name": "3D 打印管家",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
-          "id": "6cf9727c-1a08-4efa-bd9f-e33d41148a19",
-          "name": "English Study Assistant Bot",
+          "id": "87063b4c-1fb0-4f54-a43e-8c53fa544617",
+          "name": "Agent 研究主管",
+          "evidence_state": "inferred",
+          "evidence_label": "按共享机制推断，未逐一实测"
+        },
+        {
+          "id": "1ec8a0b4-0ff4-43e1-bd06-18f76113283d",
+          "name": "Atlas PM",
+          "evidence_state": "inferred",
+          "evidence_label": "按共享机制推断，未逐一实测"
+        },
+        {
+          "id": "3dc41a7c-b376-461e-975d-a3ee8846d5cc",
+          "name": "ClipVibe PM",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
@@ -1837,14 +1873,14 @@
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
-          "id": "f8e3aff8-ceb1-4558-b782-b558b91407aa",
-          "name": "macOS",
+          "id": "27dc4c84-21d9-417f-8e7a-b98fc7c7ae00",
+          "name": "macOS 执委会",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
-          "id": "27dc4c84-21d9-417f-8e7a-b98fc7c7ae00",
-          "name": "macOS 执委会",
+          "id": "f8e3aff8-ceb1-4558-b782-b558b91407aa",
+          "name": "macOS 运维",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
@@ -1855,32 +1891,14 @@
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
-          "id": "b6d2d688-588d-447e-ac28-805c03cb6a5b",
-          "name": "Notebook",
+          "id": "02dfc706-356d-4348-b46b-975f404256ed",
+          "name": "Multica 运维",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
           "id": "f49216ec-c7be-4f72-9a04-c0ebd5345b49",
           "name": "Product Researcher",
-          "evidence_state": "inferred",
-          "evidence_label": "按共享机制推断，未逐一实测"
-        },
-        {
-          "id": "3a5815fa-4747-4dc6-b34e-280f26bbd701",
-          "name": "SaaS DNS Bot",
-          "evidence_state": "inferred",
-          "evidence_label": "按共享机制推断，未逐一实测"
-        },
-        {
-          "id": "57be16ea-6d90-4483-8e2a-d806b9722848",
-          "name": "Stock",
-          "evidence_state": "inferred",
-          "evidence_label": "按共享机制推断，未逐一实测"
-        },
-        {
-          "id": "4ff20134-3be8-497a-857e-ff79d7f47e94",
-          "name": "UI 平面设计 Bot",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
@@ -1897,32 +1915,44 @@
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
+          "id": "3a5815fa-4747-4dc6-b34e-280f26bbd701",
+          "name": "云平台与 DNS 运维",
+          "evidence_state": "inferred",
+          "evidence_label": "按共享机制推断，未逐一实测"
+        },
+        {
           "id": "597dbdb3-ec21-4092-a2ad-0524d1caf3c3",
-          "name": "信息获取 Bot",
+          "name": "信息管线运维",
+          "evidence_state": "inferred",
+          "evidence_label": "按共享机制推断，未逐一实测"
+        },
+        {
+          "id": "4ff20134-3be8-497a-857e-ff79d7f47e94",
+          "name": "品牌视觉设计",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
           "id": "63ba4c28-58f8-4019-8668-c8345e9c460a",
-          "name": "存储与备份",
+          "name": "存储与备份运维",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
           "id": "5608ae9a-3068-4b5d-baa8-b461908548c8",
-          "name": "小秘书",
+          "name": "小秘书 · Todo",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
           "id": "1a59f518-d6b1-4665-9b2e-769ffff1907f",
-          "name": "小红书文案 Bot",
+          "name": "小红书文案",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
           "id": "47978533-56ba-4b34-a1fb-3779505a2738",
-          "name": "支付方式 Bot",
+          "name": "支付方式 Bot · Payment methods",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
@@ -1933,8 +1963,20 @@
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
+          "id": "b6d2d688-588d-447e-ac28-805c03cb6a5b",
+          "name": "笔记库管家",
+          "evidence_state": "inferred",
+          "evidence_label": "按共享机制推断，未逐一实测"
+        },
+        {
           "id": "a1ecdba8-0f91-473f-b9b7-d941db9f426c",
           "name": "网络管家",
+          "evidence_state": "inferred",
+          "evidence_label": "按共享机制推断，未逐一实测"
+        },
+        {
+          "id": "57be16ea-6d90-4483-8e2a-d806b9722848",
+          "name": "美股投顾",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
@@ -1943,9 +1985,15 @@
           "name": "育儿辅导",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
+        },
+        {
+          "id": "6cf9727c-1a08-4efa-bd9f-e33d41148a19",
+          "name": "英语陪练",
+          "evidence_state": "inferred",
+          "evidence_label": "按共享机制推断，未逐一实测"
         }
       ],
-      "evidence_detail": "Agent Steward、EO-PM：ACM-298 已实测（历史证据）；其余 21 个 Bot 按共享机制推断，未逐一实测。不代表当前会话加载。",
+      "evidence_detail": "Agent Steward · Agent 基建总管、EO-PM · Elder Oasis PM：ACM-298 已实测（历史证据）；其余 25 个 Bot 按共享机制推断，未逐一实测。不代表当前会话加载。",
       "manifest_path": "instructions-governance/grok-bots-manifest.json",
       "content": {
         "state": "not_applicable",
@@ -2095,29 +2143,41 @@
       "source_label": "Grok Bot",
       "scope": "bot",
       "channel_label": "Grok Bot",
-      "channel_detail": "Agent Steward、EO-PM、ClipVibe PM、English Study Assistant Bot、Healthcare、macOS、macOS 执委会、Multica 转发、Notebook、Product Researcher、SaaS DNS Bot、Stock、UI 平面设计 Bot、X 运营、个人品牌 PM、信息获取 Bot、存储、小秘书、小红书文案 Bot、支付方式 Bot、爱买 AI PM、网络管家、育儿辅导",
+      "channel_detail": "Agent Steward · Agent 基建总管、EO-PM · Elder Oasis PM、3D 打印管家、Agent 研究主管、Atlas PM、ClipVibe PM、Healthcare、macOS 执委会、macOS 运维、Multica 转发、Multica 运维、Product Researcher、X 运营、个人品牌 PM、云平台与 DNS 运维、信息管线运维、品牌视觉设计、存储与备份运维、小秘书 · Todo、小红书文案、支付方式 Bot · Payment methods、爱买 AI PM、笔记库管家、网络管家、美股投顾、育儿辅导、英语陪练",
       "grok_bots": [
         {
           "id": "9cb8bf94-4ca4-4e1e-81f9-b174b5e0a985",
-          "name": "Agent Steward",
+          "name": "Agent Steward · Agent 基建总管",
           "evidence_state": "observed",
           "evidence_label": "ACM-298 已实测（历史证据）"
         },
         {
           "id": "218f6ebc-7d91-49f9-851d-d533d6a38d87",
-          "name": "EO-PM",
+          "name": "EO-PM · Elder Oasis PM",
           "evidence_state": "observed",
           "evidence_label": "ACM-298 已实测（历史证据）"
         },
         {
-          "id": "3dc41a7c-b376-461e-975d-a3ee8846d5cc",
-          "name": "ClipVibe PM",
+          "id": "d167e79b-b889-4192-a83b-dc56f854a55e",
+          "name": "3D 打印管家",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
-          "id": "6cf9727c-1a08-4efa-bd9f-e33d41148a19",
-          "name": "English Study Assistant Bot",
+          "id": "87063b4c-1fb0-4f54-a43e-8c53fa544617",
+          "name": "Agent 研究主管",
+          "evidence_state": "inferred",
+          "evidence_label": "按共享机制推断，未逐一实测"
+        },
+        {
+          "id": "1ec8a0b4-0ff4-43e1-bd06-18f76113283d",
+          "name": "Atlas PM",
+          "evidence_state": "inferred",
+          "evidence_label": "按共享机制推断，未逐一实测"
+        },
+        {
+          "id": "3dc41a7c-b376-461e-975d-a3ee8846d5cc",
+          "name": "ClipVibe PM",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
@@ -2128,14 +2188,14 @@
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
-          "id": "f8e3aff8-ceb1-4558-b782-b558b91407aa",
-          "name": "macOS",
+          "id": "27dc4c84-21d9-417f-8e7a-b98fc7c7ae00",
+          "name": "macOS 执委会",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
-          "id": "27dc4c84-21d9-417f-8e7a-b98fc7c7ae00",
-          "name": "macOS 执委会",
+          "id": "f8e3aff8-ceb1-4558-b782-b558b91407aa",
+          "name": "macOS 运维",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
@@ -2146,32 +2206,14 @@
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
-          "id": "b6d2d688-588d-447e-ac28-805c03cb6a5b",
-          "name": "Notebook",
+          "id": "02dfc706-356d-4348-b46b-975f404256ed",
+          "name": "Multica 运维",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
           "id": "f49216ec-c7be-4f72-9a04-c0ebd5345b49",
           "name": "Product Researcher",
-          "evidence_state": "inferred",
-          "evidence_label": "按共享机制推断，未逐一实测"
-        },
-        {
-          "id": "3a5815fa-4747-4dc6-b34e-280f26bbd701",
-          "name": "SaaS DNS Bot",
-          "evidence_state": "inferred",
-          "evidence_label": "按共享机制推断，未逐一实测"
-        },
-        {
-          "id": "57be16ea-6d90-4483-8e2a-d806b9722848",
-          "name": "Stock",
-          "evidence_state": "inferred",
-          "evidence_label": "按共享机制推断，未逐一实测"
-        },
-        {
-          "id": "4ff20134-3be8-497a-857e-ff79d7f47e94",
-          "name": "UI 平面设计 Bot",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
@@ -2188,32 +2230,44 @@
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
+          "id": "3a5815fa-4747-4dc6-b34e-280f26bbd701",
+          "name": "云平台与 DNS 运维",
+          "evidence_state": "inferred",
+          "evidence_label": "按共享机制推断，未逐一实测"
+        },
+        {
           "id": "597dbdb3-ec21-4092-a2ad-0524d1caf3c3",
-          "name": "信息获取 Bot",
+          "name": "信息管线运维",
+          "evidence_state": "inferred",
+          "evidence_label": "按共享机制推断，未逐一实测"
+        },
+        {
+          "id": "4ff20134-3be8-497a-857e-ff79d7f47e94",
+          "name": "品牌视觉设计",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
           "id": "63ba4c28-58f8-4019-8668-c8345e9c460a",
-          "name": "存储与备份",
+          "name": "存储与备份运维",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
           "id": "5608ae9a-3068-4b5d-baa8-b461908548c8",
-          "name": "小秘书",
+          "name": "小秘书 · Todo",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
           "id": "1a59f518-d6b1-4665-9b2e-769ffff1907f",
-          "name": "小红书文案 Bot",
+          "name": "小红书文案",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
           "id": "47978533-56ba-4b34-a1fb-3779505a2738",
-          "name": "支付方式 Bot",
+          "name": "支付方式 Bot · Payment methods",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
@@ -2224,8 +2278,20 @@
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
+          "id": "b6d2d688-588d-447e-ac28-805c03cb6a5b",
+          "name": "笔记库管家",
+          "evidence_state": "inferred",
+          "evidence_label": "按共享机制推断，未逐一实测"
+        },
+        {
           "id": "a1ecdba8-0f91-473f-b9b7-d941db9f426c",
           "name": "网络管家",
+          "evidence_state": "inferred",
+          "evidence_label": "按共享机制推断，未逐一实测"
+        },
+        {
+          "id": "57be16ea-6d90-4483-8e2a-d806b9722848",
+          "name": "美股投顾",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
@@ -2234,9 +2300,15 @@
           "name": "育儿辅导",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
+        },
+        {
+          "id": "6cf9727c-1a08-4efa-bd9f-e33d41148a19",
+          "name": "英语陪练",
+          "evidence_state": "inferred",
+          "evidence_label": "按共享机制推断，未逐一实测"
         }
       ],
-      "evidence_detail": "Agent Steward、EO-PM：ACM-298 已实测（历史证据）；其余 21 个 Bot 按共享机制推断，未逐一实测。不代表当前会话加载。",
+      "evidence_detail": "Agent Steward · Agent 基建总管、EO-PM · Elder Oasis PM：ACM-298 已实测（历史证据）；其余 25 个 Bot 按共享机制推断，未逐一实测。不代表当前会话加载。",
       "manifest_path": "instructions-governance/grok-bots-manifest.json",
       "content": {
         "state": "not_applicable",
@@ -2386,29 +2458,41 @@
       "source_label": "Grok Bot",
       "scope": "bot",
       "channel_label": "Grok Bot",
-      "channel_detail": "Agent Steward、EO-PM、ClipVibe PM、English Study Assistant Bot、Healthcare、macOS、macOS 执委会、Multica 转发、Notebook、Product Researcher、SaaS DNS Bot、Stock、UI 平面设计 Bot、X 运营、个人品牌 PM、信息获取 Bot、存储、小秘书、小红书文案 Bot、支付方式 Bot、爱买 AI PM、网络管家、育儿辅导",
+      "channel_detail": "Agent Steward · Agent 基建总管、EO-PM · Elder Oasis PM、3D 打印管家、Agent 研究主管、Atlas PM、ClipVibe PM、Healthcare、macOS 执委会、macOS 运维、Multica 转发、Multica 运维、Product Researcher、X 运营、个人品牌 PM、云平台与 DNS 运维、信息管线运维、品牌视觉设计、存储与备份运维、小秘书 · Todo、小红书文案、支付方式 Bot · Payment methods、爱买 AI PM、笔记库管家、网络管家、美股投顾、育儿辅导、英语陪练",
       "grok_bots": [
         {
           "id": "9cb8bf94-4ca4-4e1e-81f9-b174b5e0a985",
-          "name": "Agent Steward",
+          "name": "Agent Steward · Agent 基建总管",
           "evidence_state": "observed",
           "evidence_label": "ACM-298 已实测（历史证据）"
         },
         {
           "id": "218f6ebc-7d91-49f9-851d-d533d6a38d87",
-          "name": "EO-PM",
+          "name": "EO-PM · Elder Oasis PM",
           "evidence_state": "observed",
           "evidence_label": "ACM-298 已实测（历史证据）"
         },
         {
-          "id": "3dc41a7c-b376-461e-975d-a3ee8846d5cc",
-          "name": "ClipVibe PM",
+          "id": "d167e79b-b889-4192-a83b-dc56f854a55e",
+          "name": "3D 打印管家",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
-          "id": "6cf9727c-1a08-4efa-bd9f-e33d41148a19",
-          "name": "English Study Assistant Bot",
+          "id": "87063b4c-1fb0-4f54-a43e-8c53fa544617",
+          "name": "Agent 研究主管",
+          "evidence_state": "inferred",
+          "evidence_label": "按共享机制推断，未逐一实测"
+        },
+        {
+          "id": "1ec8a0b4-0ff4-43e1-bd06-18f76113283d",
+          "name": "Atlas PM",
+          "evidence_state": "inferred",
+          "evidence_label": "按共享机制推断，未逐一实测"
+        },
+        {
+          "id": "3dc41a7c-b376-461e-975d-a3ee8846d5cc",
+          "name": "ClipVibe PM",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
@@ -2419,14 +2503,14 @@
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
-          "id": "f8e3aff8-ceb1-4558-b782-b558b91407aa",
-          "name": "macOS",
+          "id": "27dc4c84-21d9-417f-8e7a-b98fc7c7ae00",
+          "name": "macOS 执委会",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
-          "id": "27dc4c84-21d9-417f-8e7a-b98fc7c7ae00",
-          "name": "macOS 执委会",
+          "id": "f8e3aff8-ceb1-4558-b782-b558b91407aa",
+          "name": "macOS 运维",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
@@ -2437,32 +2521,14 @@
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
-          "id": "b6d2d688-588d-447e-ac28-805c03cb6a5b",
-          "name": "Notebook",
+          "id": "02dfc706-356d-4348-b46b-975f404256ed",
+          "name": "Multica 运维",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
           "id": "f49216ec-c7be-4f72-9a04-c0ebd5345b49",
           "name": "Product Researcher",
-          "evidence_state": "inferred",
-          "evidence_label": "按共享机制推断，未逐一实测"
-        },
-        {
-          "id": "3a5815fa-4747-4dc6-b34e-280f26bbd701",
-          "name": "SaaS DNS Bot",
-          "evidence_state": "inferred",
-          "evidence_label": "按共享机制推断，未逐一实测"
-        },
-        {
-          "id": "57be16ea-6d90-4483-8e2a-d806b9722848",
-          "name": "Stock",
-          "evidence_state": "inferred",
-          "evidence_label": "按共享机制推断，未逐一实测"
-        },
-        {
-          "id": "4ff20134-3be8-497a-857e-ff79d7f47e94",
-          "name": "UI 平面设计 Bot",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
@@ -2479,32 +2545,44 @@
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
+          "id": "3a5815fa-4747-4dc6-b34e-280f26bbd701",
+          "name": "云平台与 DNS 运维",
+          "evidence_state": "inferred",
+          "evidence_label": "按共享机制推断，未逐一实测"
+        },
+        {
           "id": "597dbdb3-ec21-4092-a2ad-0524d1caf3c3",
-          "name": "信息获取 Bot",
+          "name": "信息管线运维",
+          "evidence_state": "inferred",
+          "evidence_label": "按共享机制推断，未逐一实测"
+        },
+        {
+          "id": "4ff20134-3be8-497a-857e-ff79d7f47e94",
+          "name": "品牌视觉设计",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
           "id": "63ba4c28-58f8-4019-8668-c8345e9c460a",
-          "name": "存储与备份",
+          "name": "存储与备份运维",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
           "id": "5608ae9a-3068-4b5d-baa8-b461908548c8",
-          "name": "小秘书",
+          "name": "小秘书 · Todo",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
           "id": "1a59f518-d6b1-4665-9b2e-769ffff1907f",
-          "name": "小红书文案 Bot",
+          "name": "小红书文案",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
           "id": "47978533-56ba-4b34-a1fb-3779505a2738",
-          "name": "支付方式 Bot",
+          "name": "支付方式 Bot · Payment methods",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
@@ -2515,8 +2593,20 @@
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
+          "id": "b6d2d688-588d-447e-ac28-805c03cb6a5b",
+          "name": "笔记库管家",
+          "evidence_state": "inferred",
+          "evidence_label": "按共享机制推断，未逐一实测"
+        },
+        {
           "id": "a1ecdba8-0f91-473f-b9b7-d941db9f426c",
           "name": "网络管家",
+          "evidence_state": "inferred",
+          "evidence_label": "按共享机制推断，未逐一实测"
+        },
+        {
+          "id": "57be16ea-6d90-4483-8e2a-d806b9722848",
+          "name": "美股投顾",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
@@ -2525,9 +2615,15 @@
           "name": "育儿辅导",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
+        },
+        {
+          "id": "6cf9727c-1a08-4efa-bd9f-e33d41148a19",
+          "name": "英语陪练",
+          "evidence_state": "inferred",
+          "evidence_label": "按共享机制推断，未逐一实测"
         }
       ],
-      "evidence_detail": "Agent Steward、EO-PM：ACM-298 已实测（历史证据）；其余 21 个 Bot 按共享机制推断，未逐一实测。不代表当前会话加载。",
+      "evidence_detail": "Agent Steward · Agent 基建总管、EO-PM · Elder Oasis PM：ACM-298 已实测（历史证据）；其余 25 个 Bot 按共享机制推断，未逐一实测。不代表当前会话加载。",
       "manifest_path": "instructions-governance/grok-bots-manifest.json",
       "content": {
         "state": "not_applicable",
@@ -2677,29 +2773,41 @@
       "source_label": "Grok Bot",
       "scope": "bot",
       "channel_label": "Grok Bot",
-      "channel_detail": "Agent Steward、EO-PM、ClipVibe PM、English Study Assistant Bot、Healthcare、macOS、macOS 执委会、Multica 转发、Notebook、Product Researcher、SaaS DNS Bot、Stock、UI 平面设计 Bot、X 运营、个人品牌 PM、信息获取 Bot、存储、小秘书、小红书文案 Bot、支付方式 Bot、爱买 AI PM、网络管家、育儿辅导",
+      "channel_detail": "Agent Steward · Agent 基建总管、EO-PM · Elder Oasis PM、3D 打印管家、Agent 研究主管、Atlas PM、ClipVibe PM、Healthcare、macOS 执委会、macOS 运维、Multica 转发、Multica 运维、Product Researcher、X 运营、个人品牌 PM、云平台与 DNS 运维、信息管线运维、品牌视觉设计、存储与备份运维、小秘书 · Todo、小红书文案、支付方式 Bot · Payment methods、爱买 AI PM、笔记库管家、网络管家、美股投顾、育儿辅导、英语陪练",
       "grok_bots": [
         {
           "id": "9cb8bf94-4ca4-4e1e-81f9-b174b5e0a985",
-          "name": "Agent Steward",
+          "name": "Agent Steward · Agent 基建总管",
           "evidence_state": "observed",
           "evidence_label": "ACM-298 已实测（历史证据）"
         },
         {
           "id": "218f6ebc-7d91-49f9-851d-d533d6a38d87",
-          "name": "EO-PM",
+          "name": "EO-PM · Elder Oasis PM",
           "evidence_state": "observed",
           "evidence_label": "ACM-298 已实测（历史证据）"
         },
         {
-          "id": "3dc41a7c-b376-461e-975d-a3ee8846d5cc",
-          "name": "ClipVibe PM",
+          "id": "d167e79b-b889-4192-a83b-dc56f854a55e",
+          "name": "3D 打印管家",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
-          "id": "6cf9727c-1a08-4efa-bd9f-e33d41148a19",
-          "name": "English Study Assistant Bot",
+          "id": "87063b4c-1fb0-4f54-a43e-8c53fa544617",
+          "name": "Agent 研究主管",
+          "evidence_state": "inferred",
+          "evidence_label": "按共享机制推断，未逐一实测"
+        },
+        {
+          "id": "1ec8a0b4-0ff4-43e1-bd06-18f76113283d",
+          "name": "Atlas PM",
+          "evidence_state": "inferred",
+          "evidence_label": "按共享机制推断，未逐一实测"
+        },
+        {
+          "id": "3dc41a7c-b376-461e-975d-a3ee8846d5cc",
+          "name": "ClipVibe PM",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
@@ -2710,14 +2818,14 @@
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
-          "id": "f8e3aff8-ceb1-4558-b782-b558b91407aa",
-          "name": "macOS",
+          "id": "27dc4c84-21d9-417f-8e7a-b98fc7c7ae00",
+          "name": "macOS 执委会",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
-          "id": "27dc4c84-21d9-417f-8e7a-b98fc7c7ae00",
-          "name": "macOS 执委会",
+          "id": "f8e3aff8-ceb1-4558-b782-b558b91407aa",
+          "name": "macOS 运维",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
@@ -2728,32 +2836,14 @@
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
-          "id": "b6d2d688-588d-447e-ac28-805c03cb6a5b",
-          "name": "Notebook",
+          "id": "02dfc706-356d-4348-b46b-975f404256ed",
+          "name": "Multica 运维",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
           "id": "f49216ec-c7be-4f72-9a04-c0ebd5345b49",
           "name": "Product Researcher",
-          "evidence_state": "inferred",
-          "evidence_label": "按共享机制推断，未逐一实测"
-        },
-        {
-          "id": "3a5815fa-4747-4dc6-b34e-280f26bbd701",
-          "name": "SaaS DNS Bot",
-          "evidence_state": "inferred",
-          "evidence_label": "按共享机制推断，未逐一实测"
-        },
-        {
-          "id": "57be16ea-6d90-4483-8e2a-d806b9722848",
-          "name": "Stock",
-          "evidence_state": "inferred",
-          "evidence_label": "按共享机制推断，未逐一实测"
-        },
-        {
-          "id": "4ff20134-3be8-497a-857e-ff79d7f47e94",
-          "name": "UI 平面设计 Bot",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
@@ -2770,32 +2860,44 @@
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
+          "id": "3a5815fa-4747-4dc6-b34e-280f26bbd701",
+          "name": "云平台与 DNS 运维",
+          "evidence_state": "inferred",
+          "evidence_label": "按共享机制推断，未逐一实测"
+        },
+        {
           "id": "597dbdb3-ec21-4092-a2ad-0524d1caf3c3",
-          "name": "信息获取 Bot",
+          "name": "信息管线运维",
+          "evidence_state": "inferred",
+          "evidence_label": "按共享机制推断，未逐一实测"
+        },
+        {
+          "id": "4ff20134-3be8-497a-857e-ff79d7f47e94",
+          "name": "品牌视觉设计",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
           "id": "63ba4c28-58f8-4019-8668-c8345e9c460a",
-          "name": "存储与备份",
+          "name": "存储与备份运维",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
           "id": "5608ae9a-3068-4b5d-baa8-b461908548c8",
-          "name": "小秘书",
+          "name": "小秘书 · Todo",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
           "id": "1a59f518-d6b1-4665-9b2e-769ffff1907f",
-          "name": "小红书文案 Bot",
+          "name": "小红书文案",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
           "id": "47978533-56ba-4b34-a1fb-3779505a2738",
-          "name": "支付方式 Bot",
+          "name": "支付方式 Bot · Payment methods",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
@@ -2806,8 +2908,20 @@
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
+          "id": "b6d2d688-588d-447e-ac28-805c03cb6a5b",
+          "name": "笔记库管家",
+          "evidence_state": "inferred",
+          "evidence_label": "按共享机制推断，未逐一实测"
+        },
+        {
           "id": "a1ecdba8-0f91-473f-b9b7-d941db9f426c",
           "name": "网络管家",
+          "evidence_state": "inferred",
+          "evidence_label": "按共享机制推断，未逐一实测"
+        },
+        {
+          "id": "57be16ea-6d90-4483-8e2a-d806b9722848",
+          "name": "美股投顾",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
@@ -2816,9 +2930,15 @@
           "name": "育儿辅导",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
+        },
+        {
+          "id": "6cf9727c-1a08-4efa-bd9f-e33d41148a19",
+          "name": "英语陪练",
+          "evidence_state": "inferred",
+          "evidence_label": "按共享机制推断，未逐一实测"
         }
       ],
-      "evidence_detail": "Agent Steward、EO-PM：ACM-298 已实测（历史证据）；其余 21 个 Bot 按共享机制推断，未逐一实测。不代表当前会话加载。",
+      "evidence_detail": "Agent Steward · Agent 基建总管、EO-PM · Elder Oasis PM：ACM-298 已实测（历史证据）；其余 25 个 Bot 按共享机制推断，未逐一实测。不代表当前会话加载。",
       "manifest_path": "instructions-governance/grok-bots-manifest.json",
       "content": {
         "state": "not_applicable",
@@ -2968,29 +3088,41 @@
       "source_label": "Grok Bot",
       "scope": "bot",
       "channel_label": "Grok Bot",
-      "channel_detail": "Agent Steward、EO-PM、ClipVibe PM、English Study Assistant Bot、Healthcare、macOS、macOS 执委会、Multica 转发、Notebook、Product Researcher、SaaS DNS Bot、Stock、UI 平面设计 Bot、X 运营、个人品牌 PM、信息获取 Bot、存储、小秘书、小红书文案 Bot、支付方式 Bot、爱买 AI PM、网络管家、育儿辅导",
+      "channel_detail": "Agent Steward · Agent 基建总管、EO-PM · Elder Oasis PM、3D 打印管家、Agent 研究主管、Atlas PM、ClipVibe PM、Healthcare、macOS 执委会、macOS 运维、Multica 转发、Multica 运维、Product Researcher、X 运营、个人品牌 PM、云平台与 DNS 运维、信息管线运维、品牌视觉设计、存储与备份运维、小秘书 · Todo、小红书文案、支付方式 Bot · Payment methods、爱买 AI PM、笔记库管家、网络管家、美股投顾、育儿辅导、英语陪练",
       "grok_bots": [
         {
           "id": "9cb8bf94-4ca4-4e1e-81f9-b174b5e0a985",
-          "name": "Agent Steward",
+          "name": "Agent Steward · Agent 基建总管",
           "evidence_state": "observed",
           "evidence_label": "ACM-298 已实测（历史证据）"
         },
         {
           "id": "218f6ebc-7d91-49f9-851d-d533d6a38d87",
-          "name": "EO-PM",
+          "name": "EO-PM · Elder Oasis PM",
           "evidence_state": "observed",
           "evidence_label": "ACM-298 已实测（历史证据）"
         },
         {
-          "id": "3dc41a7c-b376-461e-975d-a3ee8846d5cc",
-          "name": "ClipVibe PM",
+          "id": "d167e79b-b889-4192-a83b-dc56f854a55e",
+          "name": "3D 打印管家",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
-          "id": "6cf9727c-1a08-4efa-bd9f-e33d41148a19",
-          "name": "English Study Assistant Bot",
+          "id": "87063b4c-1fb0-4f54-a43e-8c53fa544617",
+          "name": "Agent 研究主管",
+          "evidence_state": "inferred",
+          "evidence_label": "按共享机制推断，未逐一实测"
+        },
+        {
+          "id": "1ec8a0b4-0ff4-43e1-bd06-18f76113283d",
+          "name": "Atlas PM",
+          "evidence_state": "inferred",
+          "evidence_label": "按共享机制推断，未逐一实测"
+        },
+        {
+          "id": "3dc41a7c-b376-461e-975d-a3ee8846d5cc",
+          "name": "ClipVibe PM",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
@@ -3001,14 +3133,14 @@
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
-          "id": "f8e3aff8-ceb1-4558-b782-b558b91407aa",
-          "name": "macOS",
+          "id": "27dc4c84-21d9-417f-8e7a-b98fc7c7ae00",
+          "name": "macOS 执委会",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
-          "id": "27dc4c84-21d9-417f-8e7a-b98fc7c7ae00",
-          "name": "macOS 执委会",
+          "id": "f8e3aff8-ceb1-4558-b782-b558b91407aa",
+          "name": "macOS 运维",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
@@ -3019,32 +3151,14 @@
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
-          "id": "b6d2d688-588d-447e-ac28-805c03cb6a5b",
-          "name": "Notebook",
+          "id": "02dfc706-356d-4348-b46b-975f404256ed",
+          "name": "Multica 运维",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
           "id": "f49216ec-c7be-4f72-9a04-c0ebd5345b49",
           "name": "Product Researcher",
-          "evidence_state": "inferred",
-          "evidence_label": "按共享机制推断，未逐一实测"
-        },
-        {
-          "id": "3a5815fa-4747-4dc6-b34e-280f26bbd701",
-          "name": "SaaS DNS Bot",
-          "evidence_state": "inferred",
-          "evidence_label": "按共享机制推断，未逐一实测"
-        },
-        {
-          "id": "57be16ea-6d90-4483-8e2a-d806b9722848",
-          "name": "Stock",
-          "evidence_state": "inferred",
-          "evidence_label": "按共享机制推断，未逐一实测"
-        },
-        {
-          "id": "4ff20134-3be8-497a-857e-ff79d7f47e94",
-          "name": "UI 平面设计 Bot",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
@@ -3061,32 +3175,44 @@
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
+          "id": "3a5815fa-4747-4dc6-b34e-280f26bbd701",
+          "name": "云平台与 DNS 运维",
+          "evidence_state": "inferred",
+          "evidence_label": "按共享机制推断，未逐一实测"
+        },
+        {
           "id": "597dbdb3-ec21-4092-a2ad-0524d1caf3c3",
-          "name": "信息获取 Bot",
+          "name": "信息管线运维",
+          "evidence_state": "inferred",
+          "evidence_label": "按共享机制推断，未逐一实测"
+        },
+        {
+          "id": "4ff20134-3be8-497a-857e-ff79d7f47e94",
+          "name": "品牌视觉设计",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
           "id": "63ba4c28-58f8-4019-8668-c8345e9c460a",
-          "name": "存储与备份",
+          "name": "存储与备份运维",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
           "id": "5608ae9a-3068-4b5d-baa8-b461908548c8",
-          "name": "小秘书",
+          "name": "小秘书 · Todo",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
           "id": "1a59f518-d6b1-4665-9b2e-769ffff1907f",
-          "name": "小红书文案 Bot",
+          "name": "小红书文案",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
           "id": "47978533-56ba-4b34-a1fb-3779505a2738",
-          "name": "支付方式 Bot",
+          "name": "支付方式 Bot · Payment methods",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
@@ -3097,8 +3223,20 @@
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
+          "id": "b6d2d688-588d-447e-ac28-805c03cb6a5b",
+          "name": "笔记库管家",
+          "evidence_state": "inferred",
+          "evidence_label": "按共享机制推断，未逐一实测"
+        },
+        {
           "id": "a1ecdba8-0f91-473f-b9b7-d941db9f426c",
           "name": "网络管家",
+          "evidence_state": "inferred",
+          "evidence_label": "按共享机制推断，未逐一实测"
+        },
+        {
+          "id": "57be16ea-6d90-4483-8e2a-d806b9722848",
+          "name": "美股投顾",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
@@ -3107,9 +3245,15 @@
           "name": "育儿辅导",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
+        },
+        {
+          "id": "6cf9727c-1a08-4efa-bd9f-e33d41148a19",
+          "name": "英语陪练",
+          "evidence_state": "inferred",
+          "evidence_label": "按共享机制推断，未逐一实测"
         }
       ],
-      "evidence_detail": "Agent Steward、EO-PM：ACM-298 已实测（历史证据）；其余 21 个 Bot 按共享机制推断，未逐一实测。不代表当前会话加载。",
+      "evidence_detail": "Agent Steward · Agent 基建总管、EO-PM · Elder Oasis PM：ACM-298 已实测（历史证据）；其余 25 个 Bot 按共享机制推断，未逐一实测。不代表当前会话加载。",
       "manifest_path": "instructions-governance/grok-bots-manifest.json",
       "content": {
         "state": "not_applicable",
@@ -3259,29 +3403,41 @@
       "source_label": "Grok Bot",
       "scope": "bot",
       "channel_label": "Grok Bot",
-      "channel_detail": "Agent Steward、EO-PM、ClipVibe PM、English Study Assistant Bot、Healthcare、macOS、macOS 执委会、Multica 转发、Notebook、Product Researcher、SaaS DNS Bot、Stock、UI 平面设计 Bot、X 运营、个人品牌 PM、信息获取 Bot、存储、小秘书、小红书文案 Bot、支付方式 Bot、爱买 AI PM、网络管家、育儿辅导",
+      "channel_detail": "Agent Steward · Agent 基建总管、EO-PM · Elder Oasis PM、3D 打印管家、Agent 研究主管、Atlas PM、ClipVibe PM、Healthcare、macOS 执委会、macOS 运维、Multica 转发、Multica 运维、Product Researcher、X 运营、个人品牌 PM、云平台与 DNS 运维、信息管线运维、品牌视觉设计、存储与备份运维、小秘书 · Todo、小红书文案、支付方式 Bot · Payment methods、爱买 AI PM、笔记库管家、网络管家、美股投顾、育儿辅导、英语陪练",
       "grok_bots": [
         {
           "id": "9cb8bf94-4ca4-4e1e-81f9-b174b5e0a985",
-          "name": "Agent Steward",
+          "name": "Agent Steward · Agent 基建总管",
           "evidence_state": "observed",
           "evidence_label": "ACM-298 已实测（历史证据）"
         },
         {
           "id": "218f6ebc-7d91-49f9-851d-d533d6a38d87",
-          "name": "EO-PM",
+          "name": "EO-PM · Elder Oasis PM",
           "evidence_state": "observed",
           "evidence_label": "ACM-298 已实测（历史证据）"
         },
         {
-          "id": "3dc41a7c-b376-461e-975d-a3ee8846d5cc",
-          "name": "ClipVibe PM",
+          "id": "d167e79b-b889-4192-a83b-dc56f854a55e",
+          "name": "3D 打印管家",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
-          "id": "6cf9727c-1a08-4efa-bd9f-e33d41148a19",
-          "name": "English Study Assistant Bot",
+          "id": "87063b4c-1fb0-4f54-a43e-8c53fa544617",
+          "name": "Agent 研究主管",
+          "evidence_state": "inferred",
+          "evidence_label": "按共享机制推断，未逐一实测"
+        },
+        {
+          "id": "1ec8a0b4-0ff4-43e1-bd06-18f76113283d",
+          "name": "Atlas PM",
+          "evidence_state": "inferred",
+          "evidence_label": "按共享机制推断，未逐一实测"
+        },
+        {
+          "id": "3dc41a7c-b376-461e-975d-a3ee8846d5cc",
+          "name": "ClipVibe PM",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
@@ -3292,14 +3448,14 @@
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
-          "id": "f8e3aff8-ceb1-4558-b782-b558b91407aa",
-          "name": "macOS",
+          "id": "27dc4c84-21d9-417f-8e7a-b98fc7c7ae00",
+          "name": "macOS 执委会",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
-          "id": "27dc4c84-21d9-417f-8e7a-b98fc7c7ae00",
-          "name": "macOS 执委会",
+          "id": "f8e3aff8-ceb1-4558-b782-b558b91407aa",
+          "name": "macOS 运维",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
@@ -3310,32 +3466,14 @@
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
-          "id": "b6d2d688-588d-447e-ac28-805c03cb6a5b",
-          "name": "Notebook",
+          "id": "02dfc706-356d-4348-b46b-975f404256ed",
+          "name": "Multica 运维",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
           "id": "f49216ec-c7be-4f72-9a04-c0ebd5345b49",
           "name": "Product Researcher",
-          "evidence_state": "inferred",
-          "evidence_label": "按共享机制推断，未逐一实测"
-        },
-        {
-          "id": "3a5815fa-4747-4dc6-b34e-280f26bbd701",
-          "name": "SaaS DNS Bot",
-          "evidence_state": "inferred",
-          "evidence_label": "按共享机制推断，未逐一实测"
-        },
-        {
-          "id": "57be16ea-6d90-4483-8e2a-d806b9722848",
-          "name": "Stock",
-          "evidence_state": "inferred",
-          "evidence_label": "按共享机制推断，未逐一实测"
-        },
-        {
-          "id": "4ff20134-3be8-497a-857e-ff79d7f47e94",
-          "name": "UI 平面设计 Bot",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
@@ -3352,32 +3490,44 @@
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
+          "id": "3a5815fa-4747-4dc6-b34e-280f26bbd701",
+          "name": "云平台与 DNS 运维",
+          "evidence_state": "inferred",
+          "evidence_label": "按共享机制推断，未逐一实测"
+        },
+        {
           "id": "597dbdb3-ec21-4092-a2ad-0524d1caf3c3",
-          "name": "信息获取 Bot",
+          "name": "信息管线运维",
+          "evidence_state": "inferred",
+          "evidence_label": "按共享机制推断，未逐一实测"
+        },
+        {
+          "id": "4ff20134-3be8-497a-857e-ff79d7f47e94",
+          "name": "品牌视觉设计",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
           "id": "63ba4c28-58f8-4019-8668-c8345e9c460a",
-          "name": "存储与备份",
+          "name": "存储与备份运维",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
           "id": "5608ae9a-3068-4b5d-baa8-b461908548c8",
-          "name": "小秘书",
+          "name": "小秘书 · Todo",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
           "id": "1a59f518-d6b1-4665-9b2e-769ffff1907f",
-          "name": "小红书文案 Bot",
+          "name": "小红书文案",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
           "id": "47978533-56ba-4b34-a1fb-3779505a2738",
-          "name": "支付方式 Bot",
+          "name": "支付方式 Bot · Payment methods",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
@@ -3388,8 +3538,20 @@
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
+          "id": "b6d2d688-588d-447e-ac28-805c03cb6a5b",
+          "name": "笔记库管家",
+          "evidence_state": "inferred",
+          "evidence_label": "按共享机制推断，未逐一实测"
+        },
+        {
           "id": "a1ecdba8-0f91-473f-b9b7-d941db9f426c",
           "name": "网络管家",
+          "evidence_state": "inferred",
+          "evidence_label": "按共享机制推断，未逐一实测"
+        },
+        {
+          "id": "57be16ea-6d90-4483-8e2a-d806b9722848",
+          "name": "美股投顾",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
@@ -3398,9 +3560,15 @@
           "name": "育儿辅导",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
+        },
+        {
+          "id": "6cf9727c-1a08-4efa-bd9f-e33d41148a19",
+          "name": "英语陪练",
+          "evidence_state": "inferred",
+          "evidence_label": "按共享机制推断，未逐一实测"
         }
       ],
-      "evidence_detail": "Agent Steward、EO-PM：ACM-298 已实测（历史证据）；其余 21 个 Bot 按共享机制推断，未逐一实测。不代表当前会话加载。",
+      "evidence_detail": "Agent Steward · Agent 基建总管、EO-PM · Elder Oasis PM：ACM-298 已实测（历史证据）；其余 25 个 Bot 按共享机制推断，未逐一实测。不代表当前会话加载。",
       "manifest_path": "instructions-governance/grok-bots-manifest.json",
       "content": {
         "state": "not_applicable",
@@ -3550,29 +3718,41 @@
       "source_label": "Grok Bot",
       "scope": "bot",
       "channel_label": "Grok Bot",
-      "channel_detail": "Agent Steward、EO-PM、ClipVibe PM、English Study Assistant Bot、Healthcare、macOS、macOS 执委会、Multica 转发、Notebook、Product Researcher、SaaS DNS Bot、Stock、UI 平面设计 Bot、X 运营、个人品牌 PM、信息获取 Bot、存储、小秘书、小红书文案 Bot、支付方式 Bot、爱买 AI PM、网络管家、育儿辅导",
+      "channel_detail": "Agent Steward · Agent 基建总管、EO-PM · Elder Oasis PM、3D 打印管家、Agent 研究主管、Atlas PM、ClipVibe PM、Healthcare、macOS 执委会、macOS 运维、Multica 转发、Multica 运维、Product Researcher、X 运营、个人品牌 PM、云平台与 DNS 运维、信息管线运维、品牌视觉设计、存储与备份运维、小秘书 · Todo、小红书文案、支付方式 Bot · Payment methods、爱买 AI PM、笔记库管家、网络管家、美股投顾、育儿辅导、英语陪练",
       "grok_bots": [
         {
           "id": "9cb8bf94-4ca4-4e1e-81f9-b174b5e0a985",
-          "name": "Agent Steward",
+          "name": "Agent Steward · Agent 基建总管",
           "evidence_state": "observed",
           "evidence_label": "ACM-298 已实测（历史证据）"
         },
         {
           "id": "218f6ebc-7d91-49f9-851d-d533d6a38d87",
-          "name": "EO-PM",
+          "name": "EO-PM · Elder Oasis PM",
           "evidence_state": "observed",
           "evidence_label": "ACM-298 已实测（历史证据）"
         },
         {
-          "id": "3dc41a7c-b376-461e-975d-a3ee8846d5cc",
-          "name": "ClipVibe PM",
+          "id": "d167e79b-b889-4192-a83b-dc56f854a55e",
+          "name": "3D 打印管家",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
-          "id": "6cf9727c-1a08-4efa-bd9f-e33d41148a19",
-          "name": "English Study Assistant Bot",
+          "id": "87063b4c-1fb0-4f54-a43e-8c53fa544617",
+          "name": "Agent 研究主管",
+          "evidence_state": "inferred",
+          "evidence_label": "按共享机制推断，未逐一实测"
+        },
+        {
+          "id": "1ec8a0b4-0ff4-43e1-bd06-18f76113283d",
+          "name": "Atlas PM",
+          "evidence_state": "inferred",
+          "evidence_label": "按共享机制推断，未逐一实测"
+        },
+        {
+          "id": "3dc41a7c-b376-461e-975d-a3ee8846d5cc",
+          "name": "ClipVibe PM",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
@@ -3583,14 +3763,14 @@
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
-          "id": "f8e3aff8-ceb1-4558-b782-b558b91407aa",
-          "name": "macOS",
+          "id": "27dc4c84-21d9-417f-8e7a-b98fc7c7ae00",
+          "name": "macOS 执委会",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
-          "id": "27dc4c84-21d9-417f-8e7a-b98fc7c7ae00",
-          "name": "macOS 执委会",
+          "id": "f8e3aff8-ceb1-4558-b782-b558b91407aa",
+          "name": "macOS 运维",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
@@ -3601,32 +3781,14 @@
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
-          "id": "b6d2d688-588d-447e-ac28-805c03cb6a5b",
-          "name": "Notebook",
+          "id": "02dfc706-356d-4348-b46b-975f404256ed",
+          "name": "Multica 运维",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
           "id": "f49216ec-c7be-4f72-9a04-c0ebd5345b49",
           "name": "Product Researcher",
-          "evidence_state": "inferred",
-          "evidence_label": "按共享机制推断，未逐一实测"
-        },
-        {
-          "id": "3a5815fa-4747-4dc6-b34e-280f26bbd701",
-          "name": "SaaS DNS Bot",
-          "evidence_state": "inferred",
-          "evidence_label": "按共享机制推断，未逐一实测"
-        },
-        {
-          "id": "57be16ea-6d90-4483-8e2a-d806b9722848",
-          "name": "Stock",
-          "evidence_state": "inferred",
-          "evidence_label": "按共享机制推断，未逐一实测"
-        },
-        {
-          "id": "4ff20134-3be8-497a-857e-ff79d7f47e94",
-          "name": "UI 平面设计 Bot",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
@@ -3643,32 +3805,44 @@
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
+          "id": "3a5815fa-4747-4dc6-b34e-280f26bbd701",
+          "name": "云平台与 DNS 运维",
+          "evidence_state": "inferred",
+          "evidence_label": "按共享机制推断，未逐一实测"
+        },
+        {
           "id": "597dbdb3-ec21-4092-a2ad-0524d1caf3c3",
-          "name": "信息获取 Bot",
+          "name": "信息管线运维",
+          "evidence_state": "inferred",
+          "evidence_label": "按共享机制推断，未逐一实测"
+        },
+        {
+          "id": "4ff20134-3be8-497a-857e-ff79d7f47e94",
+          "name": "品牌视觉设计",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
           "id": "63ba4c28-58f8-4019-8668-c8345e9c460a",
-          "name": "存储与备份",
+          "name": "存储与备份运维",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
           "id": "5608ae9a-3068-4b5d-baa8-b461908548c8",
-          "name": "小秘书",
+          "name": "小秘书 · Todo",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
           "id": "1a59f518-d6b1-4665-9b2e-769ffff1907f",
-          "name": "小红书文案 Bot",
+          "name": "小红书文案",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
           "id": "47978533-56ba-4b34-a1fb-3779505a2738",
-          "name": "支付方式 Bot",
+          "name": "支付方式 Bot · Payment methods",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
@@ -3679,8 +3853,20 @@
           "evidence_label": "按共享机制推断，未逐一实测"
         },
         {
+          "id": "b6d2d688-588d-447e-ac28-805c03cb6a5b",
+          "name": "笔记库管家",
+          "evidence_state": "inferred",
+          "evidence_label": "按共享机制推断，未逐一实测"
+        },
+        {
           "id": "a1ecdba8-0f91-473f-b9b7-d941db9f426c",
           "name": "网络管家",
+          "evidence_state": "inferred",
+          "evidence_label": "按共享机制推断，未逐一实测"
+        },
+        {
+          "id": "57be16ea-6d90-4483-8e2a-d806b9722848",
+          "name": "美股投顾",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
         },
@@ -3689,9 +3875,15 @@
           "name": "育儿辅导",
           "evidence_state": "inferred",
           "evidence_label": "按共享机制推断，未逐一实测"
+        },
+        {
+          "id": "6cf9727c-1a08-4efa-bd9f-e33d41148a19",
+          "name": "英语陪练",
+          "evidence_state": "inferred",
+          "evidence_label": "按共享机制推断，未逐一实测"
         }
       ],
-      "evidence_detail": "Agent Steward、EO-PM：ACM-298 已实测（历史证据）；其余 21 个 Bot 按共享机制推断，未逐一实测。不代表当前会话加载。",
+      "evidence_detail": "Agent Steward · Agent 基建总管、EO-PM · Elder Oasis PM：ACM-298 已实测（历史证据）；其余 25 个 Bot 按共享机制推断，未逐一实测。不代表当前会话加载。",
       "manifest_path": "instructions-governance/grok-bots-manifest.json",
       "content": {
         "state": "not_applicable",
@@ -4392,7 +4584,7 @@
         "label": "Grok Bot",
         "path": "instructions-governance/grok-bots-manifest.json",
         "state": "ok",
-        "detail": "Git 清单 · 23 个 Bot · 8 个技能名称；实测与推断见各条提示",
+        "detail": "Git 清单 · 30 个 Bot · 8 个技能名称；实测与推断见各条提示",
         "collected_at": "2026-10-22T17:43:37Z"
       }
     ]
