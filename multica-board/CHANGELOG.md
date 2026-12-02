@@ -40,7 +40,7 @@
 
 ### 变更
 
-- 本地候选（未合并、未部署）：新增 `web/fixtures/write-skills-grok.py`（`--check` 只检查），从 `instructions-governance/grok-bots-manifest.json` 重生成 `skills-grok/skills.json` 里的 Grok Bot 行与来源说明，并用它把 fixture 的 Bot 名对齐 main 清单。只改清单派生字段，不碰 Workspace/清单行，不复制清单 mtime，重复运行字节一致。（ACM-1082；无 PR）
+- 本地候选（未合并、未部署）：新增 `web/fixtures/write-skills-grok.py`（`--check` 只检查），从 `instructions-governance/grok-bots-manifest.json` 重生成 `skills-grok/skills.json` 里的 Grok Bot 行与来源说明，并用它把 fixture 的 Bot 名对齐 main 清单。只改清单派生字段，不碰 Workspace/清单行，不复制清单 mtime，重复运行字节一致；fixture 里有重复 key、行数与 summary 不符、名称集合或来源异常时以退出码 2 拒绝且不写文件，并附专用回归测试。（ACM-1082；无 PR）
 
 - 本地候选（未合并、未部署）：看板库 `changes` 表新增 `(server, workspace_id)` 索引，按 workspace 清理不再全表扫描；`/api/changes` 里 `run` / `run_failed` 变更只保留 30 天（`status`、`assignee`、`runtime` 等仍 90 天，`retained_days` 仍报 90）；过期变更改为每批 1000 行、每个采集周期最多 5 万行分批删除，批间释放存储锁；`/api/changes` 读取时同样按保留期过滤，删除尚未跟上时也不会返回过期记录。首次启动会在已有库上建索引，不 `VACUUM`，库文件不会因此变小。（ACM-1049；无 PR）
 
