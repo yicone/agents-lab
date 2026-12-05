@@ -11,7 +11,9 @@ Event kinds (each change carries "kind"):
                  独立验收, even when the issue has no assignee; also
                  acceptance_result from a non-assignee agent (standalone
                  READY or an acceptance phrase, or previously @-mentioned
-                 for 独立验收). Defaults to send; a route may set shadow or off.
+                 for 独立验收; also user_action_request (“需要你做：…” asking the
+                 user to act) and deploy_result (deployment/launch success or
+                 failure) from a non-assignee agent). Defaults to send; a route may set shadow or off.
   run_failed     an agent run ended as failed (routes with "run_failed" in events)
   parse_failed JSON/field parse failure (always steward)
   net_alert    workspace network streak >= 6 ticks (~30 min) or recovery
@@ -673,11 +675,14 @@ def _main():
                 "transitions": list(status_cover.get(iid) or []),
                 "same_tick_covered": iid in status_cover,
             }
+            emitted_ids = set()
             approval = ad.decide_approval_request(
                 status=m.get("status"), comments=comments,
             )
             if approval.get("action") == "notify":
-                emit_delivery(ad.collect_approval_request(payload, _r))
+                _chg = ad.collect_approval_request(payload, _r)
+                if emit_delivery(_chg):
+                    emitted_ids.add(_chg.get("comment_id"))
             elif approval.get("reason") and approval.get("reason") != "none":
                 log(f"agent_delivery skip {ident} reason={approval.get('reason')}")
 
@@ -689,13 +694,23 @@ def _main():
                 same_tick_covered=bool(payload.get("same_tick_covered")),
             )
             if acceptance.get("action") == "notify":
-                emit_delivery(ad.collect_acceptance_result(payload, _r))
+                _chg = ad.collect_acceptance_result(payload, _r)
+                if emit_delivery(_chg):
+                    emitted_ids.add(_chg.get("comment_id"))
             elif acceptance.get("reason") and acceptance.get("reason") != "none":
                 log(f"agent_delivery skip {ident} reason={acceptance.get('reason')}")
 
+            # non-assignee user_action_request / deploy_result (2026-12-05)
+            extras = ad.decide_extra_deliveries(
+                status=m.get("status"), assignee_id=m.get("assignee_id"),
+                comments=comments, exclude_ids=emitted_ids,
+            )
+            for _dec in extras:
+                emit_delivery(ad.collect_extra_delivery(payload, _dec, _r))
+
             assignee = m.get("assignee_id")
             if not assignee or assignee not in names(m["workspace_id"]):
-                if approval.get("reason") == "none" and acceptance.get("reason") == "none":
+                if approval.get("reason") == "none" and acceptance.get("reason") == "none" and not extras:
                     skip = ad.skip_reason_for_unassigned(comments)
                     if skip:
                         log(f"agent_delivery skip {ident} reason={skip}")

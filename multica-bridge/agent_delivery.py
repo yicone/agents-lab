@@ -32,6 +32,15 @@ use the delivery path above, so the same comment is not emitted twice.
 System comments and pure acknowledgements stay out. Generic comment events
 are not opened.
 
+Two further non-assignee reasons (2026-12-05, user-approved):
+user_action_request is a new agent comment with a line starting
+“需要你做：” that asks the user to do something (终验, 验收, 确认, 批准 ...),
+and deploy_result is a new agent comment that reports a deployment, launch,
+restart or build-and-start as succeeded or failed. Negated, conditional or
+planned wording (未部署, 暂不部署, 部署成功后 ...) does not count. A comment
+already chosen as approval_request or acceptance_result is not delivered a
+second time; the assignee's own comments keep using assignee_comment.
+
 agent_delivery defaults to send for every workspace. A route may set it to
 send, shadow, or off. Shadow events are stored as status=shadow_record, which
 the existing drain ignores because it only posts pending items.
@@ -58,6 +67,32 @@ _READY_WORD = re.compile(r"\bREADY\b")
 _MENTION = re.compile(r"\[@[^\]]*\]\(mention://[^)]*\)")
 _AGENT_MENTION = re.compile(r"mention://agent/([0-9a-fA-F-]{36})")
 _PUNCT = re.compile(r"^[\s\.\,\!\?\;\:，。！？；：、~～…]+|[\s\.\,\!\?\;\:，。！？；：、~～…]+$")
+# user_action_request: a line that starts with “需要你做：” (markdown prefixes allowed).
+_USER_ACTION_LINE = re.compile(r"(?m)^[ \t>*_#\-\u2022]*(?:\*\*|__)?需要你做\s*[:：]\s*(?P<rest>[^\n]*)")
+USER_ACTION_VERBS = (
+    "终验", "验收", "复验", "确认", "批准", "审批", "授权", "拍板", "决定", "选择",
+    "验证", "检查", "试用", "点击", "登录", "回复", "同意", "合并", "部署", "push", "review",
+)
+# deploy_result: success/failure of a deployment-like action, Chinese or English.
+_DEPLOY_ACTION = r"(?:部署|上线|启动|重启|重载|构建并启动|构建并部署|deploy(?:ment)?|restart(?:ed)?)"
+_DEPLOY_OUTCOME = r"(?:成功|完成|完毕|失败|出错|报错|未成功|不成功|succeeded|successful(?:ly)?|failed)"
+_DEPLOY_END = r"(?=$|[\s，。；：,.;:!！？?)）」》*`]|[到至在于并了]|成功|完成)"
+_DEPLOY_PATTERNS = (
+    re.compile(_DEPLOY_ACTION + r"\s*(?:已)?\s*" + _DEPLOY_OUTCOME, re.I),
+    re.compile(r"已(?:经)?\s*(?:成功)?\s*(?:部署|上线|重启|重载)" + _DEPLOY_END),
+    re.compile(r"(?:已(?:经)?\s*)?构建并(?:启动|部署)" + _DEPLOY_END),
+    re.compile(r"\b(?:deployed|went live|is live)\b", re.I),
+)
+# Any of these earlier in the same clause means the wording is negated, planned,
+# conditional or a question, so it is not a report: 未部署, 暂不部署, 不含部署,
+# 不代表已上线, 若部署失败, 待部署完成, 是否已部署 ...
+_DEPLOY_PREFIX_NEG = re.compile(
+    r"(?:未|不|没|无|勿|别|若|如果|假如|待|等待|请|须|需|将|拟|计划|准备|预计|是否|能否|如何|何时|直到|"
+    r"\bonce\b|\bif\b|\buntil\b|\bwhen\b|\bunless\b|\bnot\b|\bno\b)",
+    re.I,
+)
+_CLAUSE_SPLIT = re.compile(r"[。！？!?；;\n，,、：:()（）]")
+_DEPLOY_SUFFIX_NEG = re.compile(r"^\s*(?:后|之后|以后|前|时|的话|与否|率|标准|条件|判据|验证|才|再)")
 ACK_PHRASES = frozenset({
     "收到", "确认", "好的", "好", "ok", "okay", "noted", "acknowledged",
     "已确认", "知道了", "看到了", "收到了",
@@ -209,6 +244,91 @@ def collect_approval_request(issue: dict, route=None):
         comments=issue.get("comments") or [],
     )
     if decision["action"] != "notify":
+        return None
+    return build_change(issue, decision, policy)
+
+
+def is_user_action_request_text(text) -> bool:
+    """True when a line starts with “需要你做：” and asks for a user action.
+
+    Approval requests (“需要你做：批准…”) from an eligible author are decided by
+    decide_approval_request first; this only widens who may send them.
+    """
+    for m in _USER_ACTION_LINE.finditer(text or ""):
+        rest = (m.group("rest") or "").strip()
+        if not rest:
+            continue
+        if any(v in rest.lower() for v in USER_ACTION_VERBS):
+            return True
+    return False
+
+
+def is_deploy_result_text(text) -> bool:
+    """True when the comment reports a deployment-like action as done or failed."""
+    body = _strip_mentions(str(text or ""))
+    for pattern in _DEPLOY_PATTERNS:
+        for m in pattern.finditer(body):
+            after = body[m.end():m.end() + 6]
+            before = _CLAUSE_SPLIT.split(body[:m.start()])[-1]
+            if _DEPLOY_PREFIX_NEG.search(before):
+                continue
+            if _DEPLOY_SUFFIX_NEG.search(after):
+                continue
+            return True
+    return False
+
+
+def decide_extra_deliveries(*, status, status_category=None, assignee_id=None,
+                            comments, exclude_ids=None) -> list:
+    """Non-assignee agent comments that are a user_action_request or a deploy_result.
+
+    At most one decision per reason (the latest new matching comment). One
+    comment is delivered once: user_action_request wins over deploy_result, and
+    ids in exclude_ids (already chosen as approval/acceptance) are skipped.
+    Quiet statuses, system comments, member comments, the assignee's own
+    comments (assignee_comment covers them) and pure acknowledgements are out.
+    """
+    if is_quiet(status, status_category):
+        return []
+    exclude = set(exclude_ids or ())
+    ordered = sorted(
+        comments or [],
+        key=lambda c: (c.get("created_at") or "", c.get("id") or ""),
+    )
+    picked = {}
+    for comment in ordered:
+        if not comment.get("is_new") or not comment.get("id") or comment.get("id") in exclude:
+            continue
+        if is_system_comment(comment):
+            continue
+        if comment.get("author_type") != "agent" or not comment.get("author_id"):
+            continue
+        if assignee_id and comment.get("author_id") == assignee_id:
+            continue
+        text = comment.get("content")
+        if is_pure_ack(text):
+            continue
+        if is_user_action_request_text(text):
+            reason = "user_action_request"
+        elif is_deploy_result_text(text):
+            reason = "deploy_result"
+        else:
+            continue
+        picked[reason] = {
+            "action": "notify",
+            "reason": reason,
+            "comment_id": comment.get("id"),
+            "run_id": None,
+            "at": comment.get("created_at"),
+            "content": text,
+        }
+    return list(picked.values())
+
+
+def collect_extra_delivery(issue: dict, decision: dict, route=None):
+    """One outbox change for an extra decision, or None."""
+    policy = route_policy(issue.get("workspace_slug"), route)
+    if policy == "off" or decision.get("action") != "notify":
         return None
     return build_change(issue, decision, policy)
 

@@ -912,5 +912,83 @@ class AcceptanceResultAndDefaultSendTests(unittest.TestCase):
         self.assertIn("acceptance_result", text)
 
 
+class ExtraDeliveryTests(unittest.TestCase):
+    BUILDER = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaa1"
+    OTHER = "cccccccc-cccc-cccc-cccc-ccccccccccc3"
+
+    def _c(self, content, cid="c-1", author=None, **kw):
+        row = {
+            "id": cid, "author_type": "agent", "author_id": author or self.OTHER,
+            "created_at": "2026-12-05T10:00:00Z", "content": content, "is_new": True,
+        }
+        row.update(kw)
+        return row
+
+    def _decide(self, comments, status="in_progress", **kw):
+        return ad.decide_extra_deliveries(
+            status=status, assignee_id=self.BUILDER, comments=comments, **kw)
+
+    def test_user_action_request_from_non_assignee(self):
+        out = self._decide([self._c("需要你做：请用户在 Debug 中终验，回复通过/失败。")])
+        self.assertEqual([d["reason"] for d in out], ["user_action_request"])
+        issue = {"issue_id": "i1", "identifier": "ACM-1", "workspace_slug": "acm-lab"}
+        change = ad.collect_extra_delivery(issue, out[0])
+        self.assertEqual(change["kind"], "agent_delivery")
+        self.assertEqual(change["event_id"], "agent_delivery:c-1")
+        self.assertTrue(change["notify_only"])
+        self.assertEqual(change["reason"], "user_action_request")
+
+    def test_user_action_needs_line_start_and_a_verb(self):
+        self.assertEqual(self._decide([self._c("说明：需要你做：终验")]), [])
+        self.assertEqual(self._decide([self._c("需要你做：")]), [])
+        self.assertEqual(self._decide([self._c("需要你做：打扫")]), [])
+        self.assertEqual(len(self._decide([self._c("> **需要你做：**请验收")])), 1)
+
+    def test_deploy_result_positive(self):
+        for text in ("已部署到 mini，部署成功。", "重启成功", "部署失败：端口占用",
+                     "已按批准单构建并启动。", "4. **看板服务已重启**：launchctl 正常",
+                     "deployed successfully"):
+            out = self._decide([self._c(text)])
+            self.assertEqual([d["reason"] for d in out], ["deploy_result"], text)
+
+    def test_deploy_result_rejects_negated_or_planned(self):
+        for text in ("暂不部署", "未部署", "不部署", "不含部署，仅改文档", "尚未部署成功",
+                     "部署成功后再验收", "若部署失败则回滚", "待部署完成", "请先部署",
+                     "是否已部署？", "不代表修复已上线", "本单不申请部署或服务重启",
+                     "已部署服务连通", "run 已启动", "计划明天上线"):
+            self.assertEqual(self._decide([self._c(text)]), [], text)
+
+    def test_assignee_member_system_old_and_quiet_are_out(self):
+        text = "需要你做：请终验。部署成功。"
+        self.assertEqual(self._decide([self._c(text, author=self.BUILDER)]), [])
+        self.assertEqual(self._decide([self._c(text, author_type="member")]), [])
+        self.assertEqual(self._decide([self._c(text, comment_type="system")]), [])
+        self.assertEqual(self._decide([self._c(text, is_new=False)]), [])
+        self.assertEqual(self._decide([self._c(text)], status="done"), [])
+
+    def test_one_comment_one_delivery_and_exclusions(self):
+        both = self._c("部署成功。\n需要你做：请用户终验。")
+        out = self._decide([both])
+        self.assertEqual([d["reason"] for d in out], ["user_action_request"])
+        self.assertEqual(self._decide([both], exclude_ids={"c-1"}), [])
+
+    def test_separate_comments_each_delivered_once(self):
+        a = self._c("部署成功。", cid="c-a", created_at="2026-12-05T10:00:00Z")
+        b = self._c("需要你做：请终验。", cid="c-b", created_at="2026-12-05T10:01:00Z")
+        out = self._decide([a, b])
+        self.assertEqual({d["comment_id"]: d["reason"] for d in out},
+                         {"c-a": "deploy_result", "c-b": "user_action_request"})
+
+    def test_route_off_is_respected(self):
+        out = self._decide([self._c("部署成功。")])
+        issue = {"issue_id": "i1", "workspace_slug": "acm-lab"}
+        self.assertIsNone(ad.collect_extra_delivery(issue, out[0], {"agent_delivery": "off"}))
+
+    def test_bridge_wires_extra_deliveries(self):
+        text = (ROOT / "multica-status-bridge.py").read_text(encoding="utf-8")
+        self.assertIn("decide_extra_deliveries", text)
+        self.assertIn("collect_extra_delivery", text)
+
+
 if __name__ == "__main__":
     unittest.main()
