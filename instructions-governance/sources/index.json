@@ -422,6 +422,31 @@
       "id": "3bf4a294-7266-4607-90c9-34f3a463eedf",
       "name": "监控系统运维",
       "path": "bots/3bf4a294-7266-4607-90c9-34f3a463eedf.md"
+    },
+    {
+      "id": "28263857-f207-4de2-a3a8-1fe85a86c9c5",
+      "name": "网购 · Shopping",
+      "path": "bots/28263857-f207-4de2-a3a8-1fe85a86c9c5.md"
+    },
+    {
+      "id": "3697aac8-97b8-4771-a610-ceb5aa808a6a",
+      "name": "项目迁移 PM",
+      "path": "bots/3697aac8-97b8-4771-a610-ceb5aa808a6a.md"
+    },
+    {
+      "id": "828a3017-ede7-4d16-8b17-0a797694509b",
+      "name": "投资试验 PM",
+      "path": "bots/828a3017-ede7-4d16-8b17-0a797694509b.md"
+    },
+    {
+      "id": "a54bd0d1-b192-454f-9182-86550ec7b3d4",
+      "name": "Nowledge Mem 运维",
+      "path": "bots/a54bd0d1-b192-454f-9182-86550ec7b3d4.md"
+    },
+    {
+      "id": "aec1252d-310a-469f-9c5c-161ad6fc3072",
+      "name": "本地模型管家",
+      "path": "bots/aec1252d-310a-469f-9c5c-161ad6fc3072.md"
     }
   ]
 }
