@@ -1,0 +1,104 @@
+{
+ "ok": true,
+ "error": null,
+ "generated_at": "2026-10-16T08:28:00Z",
+ "skills_schema": 2,
+ "summary": [
+  {
+   "id": "all",
+   "label": "全部",
+   "count": 1,
+   "statuses": {
+    "stale": 1
+   }
+  }
+ ],
+ "tools": [
+  {
+   "id": "codex",
+   "label": "Codex"
+  },
+  {
+   "id": "project",
+   "label": "仓库入口"
+  }
+ ],
+ "repos": [
+  {
+   "id": "/repo",
+   "label": "example-repo",
+   "path": "/repo"
+  }
+ ],
+ "shared_root": {
+  "path": "~/.agents/skills",
+  "state": "ok",
+  "detail": ""
+ },
+ "attention": {
+  "badge": 0,
+  "baseline_debt": 0,
+  "counts": {},
+  "buckets": {}
+ },
+ "items": [
+  {
+   "name": "narrow-drawer-skill",
+   "origin": "inventory",
+   "source_class": "local_custom",
+   "source_label": "自建",
+   "scope": "user",
+   "ownership": "local",
+   "source_authority": "local_file",
+   "update_authority": "owner",
+   "canonical_path": "~/.agents/skills/LocalLongSkillCanonicalPathSegmentThatMustStayReachableInsideTheNarrowSkillsDrawer/SKILL.md",
+   "repo_is_source": false,
+   "channel_label": "本机技能",
+   "channel_detail": "local long path",
+   "current_version": "1",
+   "observed_version": "1",
+   "baseline_kind": "file",
+   "baseline_subject": "SKILL.md",
+   "baseline_ref": "local",
+   "review_time": null,
+   "reconciliation_status": "stale",
+   "status_label": "未复核",
+   "findings": [],
+   "customization_mode": "none",
+   "constraints": [],
+   "constraint_count": 0,
+   "conflict_status": "unreviewed",
+   "tools": {
+    "codex": "present",
+    "project": "present"
+   },
+   "entries": [
+    {
+     "path": "~/.agents/skills/LocalLongSkillCanonicalPathSegmentThatMustStayReachableInsideTheNarrowSkillsDrawer/SKILL.md",
+     "present": true,
+     "symlink": false,
+     "target": null,
+     "tools": [
+      "codex"
+     ],
+     "mark": "direct",
+     "scope": "user"
+    }
+   ],
+   "shared_entry": {
+    "state": "dir",
+    "label": "目录",
+    "path": "~/.agents/skills/LocalLongSkillCanonicalPathSegmentThatMustStayReachableInsideTheNarrowSkillsDrawer/SKILL.md",
+    "detail": ""
+   },
+   "install_path": "~/.agents/skills/LocalLongSkillCanonicalPathSegmentThatMustStayReachableInsideTheNarrowSkillsDrawer/SKILL.md",
+   "capability_gate": null,
+   "bucket": "stale",
+   "tags": [],
+   "baseline_debt": false,
+   "reason": "long path",
+   "quiet": false,
+   "command": "python3 skills-governance/scripts/drift_report.py --format text"
+  }
+ ]
+}

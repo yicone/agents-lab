@@ -463,7 +463,6 @@ a.card-title:focus-visible, .runs-btn:focus-visible { outline: 2px solid var(--a
 @media (max-width: 420px) {
   :root { --page-gutter: 8px; }
   .main { padding: 8px var(--page-gutter); }
-  .drawer { width: 100vw; padding: 10px 12px 20px; }
   .bot-stat { flex-basis: 100%; }
   .seg.agents-kind { width: 100%; }
 }
@@ -476,16 +475,30 @@ a.card-title:focus-visible, .runs-btn:focus-visible { outline: 2px solid var(--a
   right: 0;
   bottom: 0;
   z-index: 10;
-  width: min(420px, 100vw);
-  overflow-y: auto;
+  width: min(420px, 100%);
+  max-width: 100%;
+  overflow: auto;
+  overflow-wrap: anywhere;
   background: var(--panel);
   border-left: 1px solid var(--line);
   box-shadow: -8px 0 24px rgb(0 0 0 / 0.12);
   padding: 12px 16px 24px;
 }
+/* A viewport-width drawer anchored to the right includes the scrollbar
+   and sticks out of the left edge. Stretch to the layout viewport instead. */
+@media (max-width: 420px) {
+  .drawer {
+    left: 0;
+    right: 0;
+    width: auto;
+    padding: 10px 12px 20px;
+  }
+}
 .drawer[hidden] { display: none; }
-.drawer-head { display: flex; align-items: center; justify-content: space-between; }
+.drawer-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.drawer-head > :first-child { min-width: 0; }
 .drawer-close {
+  flex: none;
   border: 0;
   background: none;
   font-size: 20px;
@@ -740,9 +753,10 @@ a.decide-title:hover { color: var(--accent); text-decoration: underline; }
 .legend { color: var(--muted); font-size: 12px; }
 .swatch { display: inline-block; width: 10px; height: 8px; border-radius: 2px; }
 .layer-layout { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 16px; align-items: start; }
-.layer-table, .layer-groups { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+.layer-main { min-width: 0; max-width: 100%; }
+.layer-table, .layer-groups { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; max-width: 100%; min-width: 0; overflow-x: auto; }
 .layer-table h3, .layer-groups h3 { margin: 0; padding: 8px 12px; font-size: 12px; background: var(--bg); }
-.layer-table table, .layer-groups table { width: 100%; border-collapse: collapse; }
+.layer-table table, .layer-groups table { width: max-content; min-width: 100%; border-collapse: collapse; }
 .layer-table th, .layer-table td, .layer-groups th, .layer-groups td { text-align: left; padding: 6px 8px; border-top: 1px solid var(--line); vertical-align: top; font-size: 12px; }
 .layer-table th, .layer-groups th { background: var(--panel-2); }
 .layer-table tr, .decide-row { cursor: pointer; }

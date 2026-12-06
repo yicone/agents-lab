@@ -115,5 +115,10 @@
  "deep-link-denied": [
   "agents",
   "skills"
+ ],
+ "layout-long": [
+  "meta",
+  "issues",
+  "skills"
  ]
 }
