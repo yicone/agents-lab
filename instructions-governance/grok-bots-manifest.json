@@ -404,6 +404,31 @@
       "id": "3bf4a294-7266-4607-90c9-34f3a463eedf",
       "name": "监控系统运维",
       "skills": []
+    },
+    {
+      "id": "28263857-f207-4de2-a3a8-1fe85a86c9c5",
+      "name": "网购 · Shopping",
+      "skills": []
+    },
+    {
+      "id": "3697aac8-97b8-4771-a610-ceb5aa808a6a",
+      "name": "项目迁移 PM",
+      "skills": []
+    },
+    {
+      "id": "828a3017-ede7-4d16-8b17-0a797694509b",
+      "name": "投资试验 PM",
+      "skills": []
+    },
+    {
+      "id": "a54bd0d1-b192-454f-9182-86550ec7b3d4",
+      "name": "Nowledge Mem 运维",
+      "skills": []
+    },
+    {
+      "id": "aec1252d-310a-469f-9c5c-161ad6fc3072",
+      "name": "本地模型管家",
+      "skills": []
     }
   ]
 }
