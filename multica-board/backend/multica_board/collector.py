@@ -757,13 +757,21 @@ class Collector:
         })
 
     def _tasks(self, ws: str, agents: list[dict[str, Any]]):
-        cutoff = iso(utcnow() - timedelta(days=self.opts.run_days))
+        now = utcnow()
+        cutoff = iso(now - timedelta(days=self.opts.run_days))
+        retain_since = iso(now - timedelta(days=max(self.opts.run_days * 2, 30)))
         with ThreadPoolExecutor(max_workers=max(1, self.opts.concurrency)) as pool:
-            results = list(pool.map(lambda a: self._agent_tasks(ws, a["id"], cutoff), agents))
-        self.store.prune_tasks(self.server, ws, iso(utcnow() - timedelta(days=max(self.opts.run_days * 2, 30))))
+            results = list(pool.map(
+                lambda a: self._agent_tasks(ws, a["id"], cutoff, retain_since=retain_since), agents
+            ))
+        self.store.prune_tasks(self.server, ws, retain_since)
         return sum(n for n, _ in results), all(c for _, c in results)
 
-    def _agent_tasks(self, ws: str, agent_id: str, cutoff: str) -> tuple[int, bool]:
+    def _agent_tasks(
+        self, ws: str, agent_id: str, cutoff: str, *, retain_since: str | None = None
+    ) -> tuple[int, bool]:
+        if retain_since is None:
+            retain_since = iso(utcnow() - timedelta(days=max(self.opts.run_days * 2, 30)))
         resource = f"tasks:{agent_id}"
         baselined = self.store.has_baseline(self.server, ws, resource)
         known = self.store.known_task_ids(self.server, ws, agent_id)
@@ -780,7 +788,8 @@ class Collector:
                 self._check_scope(ws, items)
                 rows = [norm_task(t) for t in items if t.get("id")]
                 self.store.upsert_tasks(
-                    self.server, ws, rows, observe=events_for_tasks if baselined else None, at=iso(utcnow())
+                    self.server, ws, rows, observe=events_for_tasks if baselined else None,
+                    at=iso(utcnow()), retain_since=retain_since,
                 )
                 total += len(rows)
                 pages += 1
