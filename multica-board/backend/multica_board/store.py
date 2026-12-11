@@ -7,6 +7,7 @@ import os
 import sqlite3
 import threading
 from contextlib import contextmanager
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable, Iterable, Iterator
 
@@ -128,6 +129,7 @@ CREATE INDEX IF NOT EXISTS changes_server_at ON changes (server, at, seq);
 CREATE INDEX IF NOT EXISTS changes_server_kind_seq ON changes (server, kind, seq);
 CREATE INDEX IF NOT EXISTS changes_server_kind_at ON changes (server, kind, at, seq);
 CREATE INDEX IF NOT EXISTS changes_server_workspace ON changes (server, workspace_id);
+CREATE INDEX IF NOT EXISTS changes_server_workspace_kind ON changes (server, workspace_id, kind);
 CREATE TABLE IF NOT EXISTS change_baseline (
   server TEXT NOT NULL, workspace_id TEXT NOT NULL, resource TEXT NOT NULL,
   PRIMARY KEY (server, workspace_id, resource)
@@ -155,6 +157,22 @@ def _cols(conn: sqlite3.Connection, table: str) -> list[str]:
     return _COLUMNS[table]
 
 
+def _task_expired(status: str | None, created_at: str | None, before_iso: str) -> bool:
+    """Keep unknown timestamps and active runs; only expire dated terminal rows.
+
+    Compare instants, not ISO text: offsets and fractional seconds must agree
+    between ingestion and pruning. Naive or malformed timestamps are unknown.
+    """
+    if status not in ("completed", "failed", "cancelled"):
+        return False
+    try:
+        created = datetime.fromisoformat(created_at.replace("Z", "+00:00"))
+        before = datetime.fromisoformat(before_iso.replace("Z", "+00:00"))
+        return created.utcoffset() is not None and before.utcoffset() is not None and created < before
+    except (AttributeError, TypeError, ValueError, OverflowError):
+        return False
+
+
 class Store:
     def __init__(self, path: str | os.PathLike[str]):
         self.path = Path(path)
@@ -163,6 +181,7 @@ class Store:
         self._lock = threading.RLock()
         self._conn = sqlite3.connect(str(self.path), check_same_thread=False, isolation_level=None)
         self._conn.row_factory = sqlite3.Row
+        self._conn.create_function("task_expired", 3, _task_expired, deterministic=True)
         if str(self.path) != ":memory:":
             os.chmod(self.path, 0o600)
             self._conn.execute("PRAGMA journal_mode=WAL")
@@ -253,12 +272,17 @@ class Store:
         *,
         observe: Callable[[list[dict[str, Any]], dict[str, str | None], str], list[dict[str, Any]]] | None = None,
         at: str | None = None,
+        retain_since: str | None = None,
     ) -> None:
-        """Insert or replace task rows. `observe(rows, existing_status, at)` runs in the same transaction."""
+        """Upsert and observe in one transaction, optionally excluding expired new ids.
+
+        Existing rows still receive their final state update before pruning. An
+        absent expired terminal id must not be reinserted or observed each cycle.
+        """
         with self.tx() as conn:
-            if observe is not None and rows:
+            existing: dict[str, str | None] = {}
+            if rows and (observe is not None or retain_since is not None):
                 ids = [r["id"] for r in rows if r.get("id")]
-                existing: dict[str, str | None] = {}
                 if ids:
                     marks = ",".join("?" for _ in ids)
                     for hit in conn.execute(
@@ -266,6 +290,11 @@ class Store:
                         (server, workspace_id, *ids),
                     ):
                         existing[hit["id"]] = hit["status"]
+            if retain_since is not None:
+                rows = [r for r in rows if r.get("id") in existing or not _task_expired(
+                    r.get("status"), r.get("created_at"), retain_since
+                )]
+            if observe is not None and rows:
                 self._insert_changes(conn, server, workspace_id, observe(rows, existing, at or ""))
             for r in rows:
                 self.upsert(conn, "tasks", {**r, "server": server, "workspace_id": workspace_id})
@@ -301,8 +330,8 @@ class Store:
     def prune_tasks(self, server: str, workspace_id: str, before_iso: str) -> None:
         with self.tx() as conn:
             conn.execute(
-                "DELETE FROM tasks WHERE server=? AND workspace_id=? AND created_at < ? "
-                "AND status IN ('completed','failed','cancelled')",
+                "DELETE FROM tasks WHERE server=? AND workspace_id=? "
+                "AND task_expired(status, created_at, ?)",
                 (server, workspace_id, before_iso),
             )
 
