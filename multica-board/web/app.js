@@ -1161,7 +1161,12 @@ function renderChrome() {
   } else if (state.route.view === "metrics") {
     healthEl.hidden = false;
     healthEl.setAttribute("aria-label", "运行指标范围");
-    healthEl.replaceChildren(h("p", { class: "scope-note" }, metricsScopeNote(state.runMetrics, state.route)));
+    healthEl.replaceChildren(h("p", { class: "scope-note" }, metricsScopeNote(state.runMetrics, state.route, {
+      agents: state.agents,
+      runtimes: state.runtimes,
+      workspaces: state.meta?.workspaces,
+      issues: state.issues,
+    })));
   } else {
     healthEl.hidden = false;
     healthEl.setAttribute("aria-label", "页面范围");

@@ -236,6 +236,90 @@ test("evidence body uses issue, agent and time, and keeps the run UUID on the ti
   assert.match(page, new RegExp(`失败分类 ${quota.failure_class}`));
 });
 
+test("filter options prefer a name and keep a full UUID out of the label when the dimension has none", () => {
+  const report = structuredClone(payload.report);
+  const WS = "8ebc87ea-27f2-42c4-90f6-24a04e64d3f5";
+  const AGENT = "5305f7b9-1111-4111-8111-111111111111";
+  const NAMED_AGENT = "cccccccc-dddd-4eee-8fff-000000000001";
+  const RUNTIME = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+  const NAMED_RUNTIME = "bbbbbbbb-cccc-4ddd-8eee-ffffffffffff";
+  const ISSUE = "01234567-89ab-4cde-8fab-0123456789ab";
+  const NAMED_ISSUE = "11111111-2222-4333-8444-555555555555";
+  const window = report.windows["14d"];
+  const bare = { run_count: 1 };
+  window.groups.by_workspace = { [WS]: { ...bare } };
+  window.groups.by_agent = { [AGENT]: { ...bare }, [NAMED_AGENT]: { ...bare } };
+  window.groups.by_runtime = { [RUNTIME]: { ...bare }, [NAMED_RUNTIME]: { ...bare } };
+  window.groups.by_issue = { [ISSUE]: { ...bare }, [NAMED_ISSUE]: { ...bare } };
+  report.runtime_reconciliation.runtimes.push({
+    runtime_id: NAMED_RUNTIME,
+    name: "Codex Mini",
+    provider: "codex",
+    status: "online",
+  });
+  window.rework.chains.push({
+    issue_id: NAMED_ISSUE,
+    issue_identifier: "ACM-9",
+    confidence: "explicit",
+    reason: "retry",
+    evidence_ids: [],
+    note: "",
+  });
+  report.runs = [{
+    run_id: "r1",
+    agent_id: AGENT,
+    runtime_id: RUNTIME,
+    workspace_id: WS,
+    issue_id: ISSUE,
+    anchor_at: window.end,
+    status: "succeeded",
+  }];
+  const nodes = renderRunMetrics({ h: vnode, route: {}, runMetrics: { ...payload, report } });
+  const options = [];
+  const walk = (node) => {
+    if (!node || typeof node !== "object") return;
+    if (node.tag === "option" && node.attrs?.value) options.push(node);
+    for (const child of node.children || []) walk(child);
+  };
+  for (const node of nodes) walk(node);
+  const byValue = Object.fromEntries(options.map((node) => [node.attrs.value, node]));
+  const uuidRe = /[0-9a-f]{8}-[0-9a-f]{4}-/i;
+  for (const node of options) {
+    assert.doesNotMatch(textOf(node), uuidRe);
+    if (uuidRe.test(String(node.attrs.value))) assert.equal(node.attrs.title, node.attrs.value);
+  }
+  assert.equal(textOf(byValue[WS]), WS.slice(0, 13));
+  assert.equal(textOf(byValue[AGENT]), AGENT.slice(0, 13));
+  assert.equal(textOf(byValue[RUNTIME]), RUNTIME.slice(0, 13));
+  assert.equal(textOf(byValue[ISSUE]), ISSUE.slice(0, 13));
+  assert.equal(byValue[WS].attrs.title, WS);
+  assert.equal(textOf(byValue[NAMED_RUNTIME]), "Codex Mini");
+  assert.equal(byValue[NAMED_RUNTIME].attrs.title, NAMED_RUNTIME);
+  assert.equal(textOf(byValue[NAMED_ISSUE]), "ACM-9");
+  assert.equal(byValue[NAMED_ISSUE].attrs.value, NAMED_ISSUE);
+  assert.doesNotMatch(textOf({ children: nodes }), uuidRe);
+
+  const named = renderRunMetrics({
+    h: vnode,
+    route: { magent: NAMED_AGENT },
+    runMetrics: { ...payload, report },
+    agents: [{ id: NAMED_AGENT, name: "Builder" }],
+  });
+  const namedOptions = [];
+  const walkNamed = (node) => {
+    if (!node || typeof node !== "object") return;
+    if (node.tag === "option" && node.attrs?.value === NAMED_AGENT) namedOptions.push(node);
+    for (const child of node.children || []) walkNamed(child);
+  };
+  for (const node of named) walkNamed(node);
+  assert.equal(namedOptions.length, 1);
+  assert.equal(textOf(namedOptions[0]), "Builder");
+  assert.equal(namedOptions[0].attrs.title, NAMED_AGENT);
+  assert.equal(namedOptions[0].attrs.value, NAMED_AGENT);
+  assert.doesNotMatch(textOf({ children: named }), uuidRe);
+  assert.match(textOf({ children: named }), /预聚合 agent Builder/);
+});
+
 test("the running subnav points at the read-only page", () => {
   const app = readFileSync(new URL("./app.js", import.meta.url), "utf8");
   assert.match(app, /#\/running\/metrics", "运行指标"/);
