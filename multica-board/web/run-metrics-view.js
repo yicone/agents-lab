@@ -29,6 +29,18 @@ function isUuid(value) {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(value || "").trim());
 }
 
+/** First two UUID groups. Long enough to tell live issue ids apart, short of the full id. */
+function shortPublicId(id) {
+  const text = String(id ?? "").trim();
+  return isUuid(text) ? text.slice(0, 13) : text;
+}
+
+function usableName(value) {
+  const text = String(value ?? "").trim();
+  if (!text || isUuid(text) || /[0-9a-f]{8}-[0-9a-f]{4}-/i.test(text)) return "";
+  return text;
+}
+
 function publicLabel(value, fallback) {
   const text = String(value || "").trim();
   if (!text || isUuid(text)) return fallback;
@@ -113,12 +125,16 @@ function activeFilters(route) {
   return FILTERS.filter(([key]) => route?.[key]).map(([key, label]) => [label, route[key], key]);
 }
 
-export function metricsScopeNote(payload, route) {
+export function metricsScopeNote(payload, route, catalog) {
   if (!payload) return "范围：run-metrics.v0.1 · 正在读取";
   if (payload.ok === false || payload.report?.schema_version !== SCHEMA) return "范围：run-metrics.v0.1 · 快照不可用";
+  const windowName = selectedWindow(payload, route);
+  const names = dimensionNames(payload.report, payload.report?.windows?.[windowName], catalog);
   const filters = activeFilters(route || {});
-  const filterText = filters.length ? filters.map(([label, id]) => `${label} ${id}`).join(" · ") : "未按 workspace、agent、runtime、issue 筛选";
-  return `范围：run-metrics.v0.1 · 窗口 ${selectedWindow(payload, route)} · ${filterText}`;
+  const filterText = filters.length
+    ? filters.map(([label, id, key]) => `${label} ${shownId(names, FILTERS.find(([item]) => item === key)?.[2], id)}`).join(" · ")
+    : "未按 workspace、agent、runtime、issue 筛选";
+  return `范围：run-metrics.v0.1 · 窗口 ${windowName} · ${filterText}`;
 }
 
 export function runMetricsRefreshKey(payload) {
@@ -173,7 +189,7 @@ function evidenceParts(run) {
   return [run.run_id, run.issue_id, run.agent_id, run.runtime_id, run.workspace_id, run.status, run.failure_class, run.failure_rule_id, evidence.rule_id, evidence.source_field, evidence.condition, evidence.excerpt, run.raw_reason_redacted];
 }
 
-export function presentRunMetrics(payload, route = {}) {
+export function presentRunMetrics(payload, route = {}, catalog) {
   const report = payload?.report;
   if (!payload || payload.ok === false || report?.schema_version !== SCHEMA) {
     return {
@@ -181,22 +197,24 @@ export function presentRunMetrics(payload, route = {}) {
       readonly: true,
       writes: [],
       message: payload?.message || "运行指标还没接上。",
-      scopeNote: metricsScopeNote(payload, route),
+      scopeNote: metricsScopeNote(payload, route, catalog),
     };
   }
   const windowName = selectedWindow(payload, route);
   const window = report.windows?.[windowName];
+  const names = dimensionNames(report, window, catalog);
   const filters = activeFilters(route);
   const single = filters.length === 1 ? filters[0] : null;
   const spec = single ? FILTERS.find(([key]) => key === single[2]) : null;
   const group = spec ? window?.groups?.[spec[2]]?.[single[1]] : null;
+  const singleLabel = single ? shownId(names, spec?.[2], single[1]) : "";
   let groupRates = null;
   let groupNote = null;
   if (filters.length > 1) groupNote = "交叉筛选没有预聚合成功率。页面不重算。";
-  else if (single && !group) groupNote = `${single[0]} ${single[1]} 在这个窗口没有预聚合行。页面不补 0。`;
+  else if (single && !group) groupNote = `${single[0]} ${singleLabel} 在这个窗口没有预聚合行。页面不补 0。`;
   else if (group) {
     groupRates = {
-      label: `${single[0]} ${single[1]}`,
+      label: `${single[0]} ${singleLabel}`,
       including: group.success_rate?.including_cancelled,
       excluding: group.success_rate?.excluding_cancelled,
     };
@@ -254,7 +272,7 @@ export function presentRunMetrics(payload, route = {}) {
     generatedAt: report.generated_at || "缺失",
     windowName,
     defaultWindow: report.default_window,
-    scopeNote: metricsScopeNote(payload, route),
+    scopeNote: metricsScopeNote(payload, route, catalog),
     windowRates: {
       including: window?.success_rate?.including_cancelled,
       excluding: window?.success_rate?.excluding_cancelled,
@@ -278,7 +296,7 @@ export function presentRunMetrics(payload, route = {}) {
     unstable,
     gaps,
     shadow: shadowModel(payload.shadow, route),
-    filterOptions: Object.fromEntries(FILTERS.map(([key, , groupName]) => [key, optionIds(window, groupName, route[key])])),
+    filterOptions: Object.fromEntries(FILTERS.map(([key, , groupName]) => [key, optionIds(window, groupName, route[key], names)])),
   };
 }
 
@@ -322,10 +340,72 @@ function shadowModel(shadow, route) {
   };
 }
 
-function optionIds(window, groupName, selected) {
+const DIMENSION_NAME_FIELDS = {
+  by_workspace: ["workspace_name", "name", "label"],
+  by_agent: ["agent_name", "name", "label"],
+  by_runtime: ["runtime_name", "name", "label"],
+  by_issue: ["issue_identifier", "identifier", "name", "label"],
+};
+
+function rememberName(map, id, value) {
+  const name = usableName(value);
+  if (!id || !name || map.has(id)) return;
+  map.set(String(id), name);
+}
+
+function catalogRows(value) {
+  if (Array.isArray(value)) return value;
+  if (Array.isArray(value?.items)) return value.items;
+  return [];
+}
+
+function dimensionNames(report, window, catalog) {
+  const names = {
+    by_workspace: new Map(),
+    by_agent: new Map(),
+    by_runtime: new Map(),
+    by_issue: new Map(),
+  };
+  for (const row of catalogRows(catalog?.workspaces)) rememberName(names.by_workspace, row?.id, row?.name);
+  for (const row of catalogRows(catalog?.agents)) rememberName(names.by_agent, row?.id, row?.name);
+  for (const row of catalogRows(catalog?.runtimes)) rememberName(names.by_runtime, row?.id, row?.name);
+  for (const row of catalogRows(catalog?.issues)) rememberName(names.by_issue, row?.id, row?.identifier || row?.title);
+  for (const [groupName, fields] of Object.entries(DIMENSION_NAME_FIELDS)) {
+    const groups = window?.groups?.[groupName] || {};
+    for (const [id, block] of Object.entries(groups)) {
+      if (!block || typeof block !== "object") continue;
+      for (const field of fields) rememberName(names[groupName], id, block[field]);
+    }
+  }
+  for (const run of Array.isArray(report?.runs) ? report.runs : []) {
+    rememberName(names.by_workspace, run?.workspace_id, run?.workspace_name);
+    rememberName(names.by_agent, run?.agent_id, run?.agent_name);
+    rememberName(names.by_runtime, run?.runtime_id, run?.runtime_name);
+    rememberName(names.by_issue, run?.issue_id, run?.issue_identifier);
+  }
+  for (const runtime of report?.runtime_reconciliation?.runtimes || []) {
+    rememberName(names.by_runtime, runtime?.runtime_id, runtime?.name);
+  }
+  const chains = [
+    ...(Array.isArray(window?.rework?.chains) ? window.rework.chains : []),
+    ...(Array.isArray(report?.rework?.chains) ? report.rework.chains : []),
+  ];
+  for (const chain of chains) rememberName(names.by_issue, chain?.issue_id, chain?.issue_identifier);
+  return names;
+}
+
+function shownId(names, groupName, id) {
+  return names?.[groupName]?.get(String(id)) || shortPublicId(id);
+}
+
+function optionIds(window, groupName, selected, names) {
   const keys = Object.keys(window?.groups?.[groupName] || {});
   if (selected && !keys.includes(selected)) keys.push(selected);
-  return keys.sort();
+  return keys.sort().map((id) => ({
+    value: id,
+    label: shownId(names, groupName, id),
+    title: String(id),
+  }));
 }
 
 function metric(h, label, value) {
@@ -354,7 +434,12 @@ export function renderRunMetrics(ctx) {
   const route = ctx.route || {};
   const payload = ctx.runMetrics;
   if (!payload) return [h("div", { class: "empty big" }, "正在读取运行指标…")];
-  const model = presentRunMetrics(payload, route);
+  const model = presentRunMetrics(payload, route, {
+    agents: ctx.agents,
+    runtimes: ctx.runtimes,
+    workspaces: ctx.meta?.workspaces,
+    issues: ctx.issues,
+  });
   if (!model.ok) {
     return [h("section", { class: "atlas-guide", "data-readonly": "true", "data-writes": "0", "aria-label": "只读边界" }, h("h2", null, "运行指标还没接上"), h("p", null, model.message), h("p", { class: "muted" }, "只读。没有写入、派单或排除入口。"))];
   }
@@ -375,7 +460,7 @@ export function renderRunMetrics(ctx) {
         "label",
         null,
         label,
-        h("select", { "aria-label": label, onchange: setFilter(key) }, h("option", { value: "", selected: !route[key] }, "未选"), ...(model.filterOptions[key] || []).map((id) => h("option", { value: id, selected: route[key] === id }, id))),
+        h("select", { "aria-label": label, onchange: setFilter(key) }, h("option", { value: "", selected: !route[key] }, "未选"), ...(model.filterOptions[key] || []).map((option) => h("option", { value: option.value, title: option.title, selected: route[key] === option.value }, option.label))),
       ))),
     ),
     h(
