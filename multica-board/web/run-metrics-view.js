@@ -25,6 +25,33 @@ function count(value) {
   return Number.isInteger(value) ? String(value) : "缺失";
 }
 
+function isUuid(value) {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(value || "").trim());
+}
+
+function publicLabel(value, fallback) {
+  const text = String(value || "").trim();
+  if (!text || isUuid(text)) return fallback;
+  return text;
+}
+
+function stripUuid(value, fallback) {
+  const text = String(value ?? "");
+  if (!text.trim()) return fallback;
+  const stripped = text.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, "").replace(/\s{2,}/g, " ").trim();
+  return stripped || fallback;
+}
+
+function formatWhen(iso) {
+  const t = Date.parse(iso || "");
+  if (Number.isNaN(t)) return "时间未知";
+  return new Date(t).toLocaleString("zh-CN", { hour12: false, month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "Asia/Shanghai" });
+}
+
+function idTitle(...parts) {
+  return parts.flat().filter((part) => part != null && part !== "").join("\n");
+}
+
 function schedulingBox(scheduling) {
   if (!scheduling || typeof scheduling !== "object" || Array.isArray(scheduling)) return null;
   return scheduling;
@@ -396,8 +423,8 @@ export function renderRunMetrics(ctx) {
       metric(h, "非 online", count(model.reconciliation.offline_count)),
       metric(h, "S1 记录", count(model.reconciliation.s1_claim?.runtime_count)),
       h("p", { class: "muted" }, model.reconciliation.s1_claim?.all_online === true ? "S1 记录全部 online。" : "S1 并未记录全部 online。"),
-      ...(model.reconciliation.discrepancies || []).map((line) => h("p", null, line)),
-      ...(model.reconciliation.unverified || []).map((line) => h("p", { class: "usage-gap" }, line)),
+      ...(model.reconciliation.discrepancies || []).map((line) => h("p", { title: line }, stripUuid(line, "记录已保留"))),
+      ...(model.reconciliation.unverified || []).map((line) => h("p", { class: "usage-gap", title: line }, stripUuid(line, "未复核"))),
       h("p", { class: "muted" }, `gemini 显示复核：${model.reconciliation.atlas_gemini_display?.rechecked_in_atlas_ui === true ? "已复核" : "未复核"}`),
       h("p", { class: "muted" }, model.timeline.compared_with_s1 || "没有 from/to 对照说明。"),
       h("h4", null, "调度信号（只展示）"),
@@ -405,7 +432,7 @@ export function renderRunMetrics(ctx) {
       metric(h, "历史 quota 排除", model.schedulingView.historicalQuotaExcludes.label),
       metric(h, "排除名单", listLabel(model.schedulingView.excludedAgentIds)),
       h("p", { class: "muted" }, model.schedulingView.historicalQuotaNote.label),
-      h("p", { class: "muted" }, `历史 quota agent：${listLabel(model.schedulingView.historicalQuotaAgentIds, { empty: "空", present: (fact) => fact.ids.join("、") })}`),
+      h("p", { class: "muted", title: idTitle(model.schedulingView.historicalQuotaAgentIds.ids) }, `历史 quota agent：${listLabel(model.schedulingView.historicalQuotaAgentIds, { empty: "空", present: (fact) => fact.ids.filter((id) => !isUuid(id)).join("、") || `${fact.ids.length} 个` })}`),
       h("p", { class: "muted" }, `信号 ${listLabel(model.schedulingView.signals, { empty: "0 条", present: (fact) => `${fact.label} 条` })}。健康度来自报告，本页不能修改。`),
     ),
     h(
@@ -413,14 +440,20 @@ export function renderRunMetrics(ctx) {
       { class: "usage-col", "aria-label": "evidence" },
       h("h3", null, "evidence"),
       h("p", { class: "muted" }, `provider_unstable 产出：${model.unstable.emitted === false ? "否" : "是"} · run ${count(model.unstable.run_count)}`),
-      ...(model.unstable.candidates || []).map((row) => h("p", null, `${row.id || "未知候选"} · 样本 ${count(row.sample_count)}`)),
+      ...(model.unstable.candidates || []).map((row) => h("p", { title: row.id || "" }, `${publicLabel(row.id, "未知候选")} · 样本 ${count(row.sample_count)}`)),
       h("p", { class: "muted" }, "规则命中（本窗口预聚合）"),
       ...model.rules.map((rule) => h("p", null, `${rule.id || "缺失"} · ${rule.failure_class || "无分类"} · 命中 ${count(rule.hit_count)}`)),
       h("p", { class: "muted" }, `逐条 evidence ${model.evidenceTotal} 条，下面展开 ${model.evidence.length} 条。`),
       ...model.evidence.map((run) => evidenceRow(h, run)),
       model.evidenceHidden ? h("p", { class: "usage-gap" }, `其余 ${model.evidenceHidden} 条留在报告里，页面不另算。`) : null,
       h("h4", null, "返工链"),
-      ...model.chains.map((chain) => h("details", { class: "usage-card" }, h("summary", null, `${chain.issue_identifier || chain.issue_id || "未知 issue"} · ${chain.confidence || "缺失"} · ${chain.reason || "原因缺失"}`), h("p", null, `evidence ${Array.isArray(chain.evidence_ids) ? chain.evidence_ids.join("、") || "无" : "字段缺失"}`), h("p", { class: "muted" }, chain.note || "没有补充说明。"))),
+      ...model.chains.map((chain) => {
+        const ids = Array.isArray(chain.evidence_ids) ? chain.evidence_ids : null;
+        const visibleIds = ids ? ids.filter((id) => !isUuid(id)) : [];
+        const evidenceText = !ids ? "字段缺失" : ids.length === 0 ? "无" : visibleIds.length ? visibleIds.join("、") : `${ids.length} 条`;
+        const issue = chain.issue_identifier || publicLabel(chain.issue_id, "未知 issue");
+        return h("details", { class: "usage-card", title: idTitle(chain.issue_id, ids) }, h("summary", { title: idTitle(chain.issue_id, ids) }, `${issue} · ${publicLabel(chain.confidence, "缺失")} · ${publicLabel(chain.reason, "原因缺失")}`), h("p", { title: idTitle(ids) }, `evidence ${evidenceText}`), h("p", { class: "muted" }, stripUuid(chain.note, "没有补充说明。")));
+      }),
       model.chainHidden ? h("p", { class: "usage-gap" }, `其余 ${model.chainHidden} 条返工链留在报告里。`) : null,
       model.chains.length ? null : h("p", { class: "muted" }, "当前窗口和筛选下没有返工链。"),
     ),
@@ -442,7 +475,7 @@ function shadowSection(h, shadow) {
     { class: "usage-col", "aria-label": "影子建议", "data-readonly": "true", "data-writes": "0" },
     h("h3", null, "影子建议"),
     h("p", null, shadow.message),
-    h("p", { class: "muted" }, shadow.workspaceId ? `批准范围 ${shadow.workspaceId}` : "批准范围缺失"),
+      h("p", { class: "muted", title: shadow.workspaceId || "" }, shadow.workspaceId ? (isUuid(shadow.workspaceId) ? "批准范围已记录" : `批准范围 ${shadow.workspaceId}`) : "批准范围缺失"),
     h("p", { class: "muted" }, `范围内 run ${count(shadow.inScope)} · 范围外 run ${count(shadow.excluded)} · 建议 ${shadow.suggestionCount} 条 · 未改派单 · writes 0`),
     shadow.filteredOut ? h("p", { class: "usage-gap" }, "筛选落在批准范围之外，建议行已留在接口响应里，本页不执行。") : null,
     ...rows,
@@ -456,7 +489,7 @@ function shadowRow(h, row) {
   return h(
     "div",
     { class: "usage-card" },
-    h("h4", null, `${row?.runtime_id || "runtime 缺失"} · ${row?.signature || "签名缺失"}`),
+    h("h4", { title: row?.runtime_id || "" }, `${row?.runtime_id ? publicLabel(row.runtime_id, "runtime 已记录") : "runtime 缺失"} · ${row?.signature ? publicLabel(row.signature, "签名缺失") : "签名缺失"}`),
     h("p", null, `样本 ${count(row?.sample_count)} · 标记 ${row?.mark || "无"} · ${action}`),
     h("p", { class: "muted" }, route.applied === false ? "未执行。额度未知仍记为未知，不据此硬禁用。" : "执行状态不是未执行。页面没有执行入口。"),
   );
@@ -470,15 +503,19 @@ function countList(h, counts) {
 
 function evidenceRow(h, run) {
   const evidence = run.failure_evidence || {};
-  const ruleId = run.failure_rule_id || evidence.rule_id || "无规则";
+  const ruleId = publicLabel(run.failure_rule_id || evidence.rule_id, "无规则");
+  const issue = run.issue_identifier || publicLabel(run.issue_id, "未知 issue");
+  const agent = run.agent_name || publicLabel(run.agent_id, "未知 agent");
+  const when = run.anchor_at || run.started_at || run.created_at;
   return h(
     "details",
     { class: "usage-card" },
-    h("summary", null, `${run.run_id || "未知 run"} · ${run.status || "状态缺失"} · ${run.failure_class || "无失败分类"} · ${ruleId}`),
-    h("p", null, `规则 ${ruleId} · 版本 ${run.failure_rule_version || evidence.rule_version || "缺失"}`),
-    h("p", null, `字段 ${evidence.source_field || "缺失"}`),
-    h("p", null, evidence.condition || "条件缺失"),
-    h("p", null, evidence.excerpt || "没有摘录"),
-    h("p", { class: "muted" }, `可恢复 ${run.failure_recoverable == null ? "未知" : run.failure_recoverable} · recovery_at ${run.recovery_at || "无"}`),
+    h("summary", { title: idTitle(run.run_id, run.issue_id, run.agent_id, run.runtime_id) }, `${issue} · ${agent} · ${formatWhen(when)}`),
+    h("p", null, `状态 ${publicLabel(run.status, "缺失")} · 失败分类 ${publicLabel(run.failure_class, "缺失")}`),
+    h("p", null, `规则 ${ruleId} · 版本 ${publicLabel(run.failure_rule_version || evidence.rule_version, "缺失")}`),
+    h("p", null, `字段 ${publicLabel(evidence.source_field, "缺失")}`),
+    h("p", null, stripUuid(evidence.condition, "条件缺失")),
+    h("p", null, stripUuid(evidence.excerpt, "没有摘录")),
+    h("p", { class: "muted" }, `可恢复 ${run.failure_recoverable == null ? "未知" : run.failure_recoverable} · recovery_at ${run.recovery_at ? formatWhen(run.recovery_at) : "无"}`),
   );
 }

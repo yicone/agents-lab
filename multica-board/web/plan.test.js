@@ -271,6 +271,9 @@ test("row drawer shows raw null and empty string and does not render an approval
   const text = collectText(tree).join("\n");
   assert.match(text, /null/);
   assert.match(text, /不是 CAS/);
+  assert.doesNotMatch(text, /[0-9a-f]{8}-[0-9a-f]{4}-/);
+  const copy = walk(tree).find((node) => node.tag === "button" && node.attrs?.title && /[0-9a-f]{8}-[0-9a-f]{4}-/.test(node.attrs.title));
+  assert.ok(copy);
   assert.doesNotMatch(text, /G2 预留|批准区/);
   const close = walk(tree).find((node) => node.attrs?.class === "drawer-close");
   assert.equal(close.attrs["aria-label"], "关闭");
@@ -375,4 +378,18 @@ test("regenerate restores a uniform plan and reports disagreement instead of the
   assert.equal(missing.ok, false);
   assert.equal(missing.agents[0].workspace_id, undefined);
   assert.match(missing.errors.join("\n"), /没有改成空 workspace/);
+
+test("plan review crumb matches running monitor and hides an actor UUID", () => {
+  const plan = structuredClone(findPlan(planCatalog("", NOW), "hist"));
+  plan.actor = { name: "5305f7b9-1111-4111-8111-111111111111", kind: "agent", verified: false };
+  const nodes = renderPlanReview(vnode, { ...ctxBase, plan });
+  const text = walk({ children: nodes }).flatMap((node) => (node.children || []).filter((child) => typeof child === "string")).join("");
+  assert.match(text, /运行监控/);
+  assert.match(text, /切换计划/);
+  assert.doesNotMatch(text, /Agents ›/);
+  assert.doesNotMatch(text, /[0-9a-f]{8}-[0-9a-f]{4}-/);
+  const actor = walk({ children: nodes }).find((node) => node.attrs?.title === plan.actor.name);
+  assert.ok(actor);
+  assert.match(walk({ children: nodes }).some((node) => node.attrs?.class === "plan-agent-cards") ? "cards" : "", /cards/);
+});
 });

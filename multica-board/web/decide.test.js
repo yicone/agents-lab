@@ -12,6 +12,7 @@ import {
   formatSince,
   formatWait,
   latestStatusEntry,
+  inboxBadgeModel,
   waitFor,
   waitLevel,
 } from "./decide.js";
@@ -212,6 +213,34 @@ test('shadow governance alerts enter ACM queue without changing issue status', (
   assert.equal(filterDecide(model.rows, {query: 'ACM-597'}).length, 1);
 });
 
+
+test("stale ACM Lab keeps the last inbox count and never-collected stays unknown", () => {
+  const acm = { slug: "acm-lab", collect_state: "stale", last_success_at: "2026-10-14T08:20:00Z", counts: { open_issues: 4 } };
+  const stale = inboxBadgeModel({ acm, total: 4, unavailable: false, ageLabel: "3 分钟前", stateName: "stale" });
+  assert.equal(stale.text, "4");
+  assert.equal(stale.stale, true);
+  assert.equal(stale.hidden, false);
+  assert.equal(stale.title, "旧数据 · 3 分钟前");
+  const fresh = inboxBadgeModel({ acm: { ...acm, collect_state: "ok" }, total: 4, unavailable: false, stateName: "ok" });
+  assert.equal(fresh.stale, false);
+  assert.equal(fresh.text, "4");
+  const never = inboxBadgeModel({ acm: { slug: "acm-lab", collect_state: "never", last_success_at: null, counts: null }, total: 0, unavailable: false, stateName: "never" });
+  assert.equal(never.text, "?");
+  assert.equal(never.stale, false);
+  const refreshed = inboxBadgeModel({
+    acm: { slug: "acm-lab", collect_state: "ok", last_success_at: "2026-10-14T08:20:00Z", counts: { open_issues: 4 } },
+    total: 7,
+    unavailable: true,
+    ageLabel: "3 分钟前",
+    stateName: "ok",
+  });
+  assert.equal(refreshed.text, "7");
+  assert.equal(refreshed.stale, true);
+  assert.equal(refreshed.title, "旧数据 · 3 分钟前");
+  const firstFail = inboxBadgeModel({ acm: { slug: "acm-lab", collect_state: "never", last_success_at: null, counts: null }, total: 7, unavailable: true, stateName: "never" });
+  assert.equal(firstFail.text, "?");
+  assert.equal(firstFail.stale, false);
+});
 
 test('governance-only waiting starts at detection, not unrelated issue activity', () => {
   const it = issue({identifier: 'ACM-1', status: 'todo', governance_findings: [{detected_at: new Date(NOW - 5000).toISOString()}]});

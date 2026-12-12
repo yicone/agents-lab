@@ -4,6 +4,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { mcpRef } from "./deep-link.js";
 import {
   badgeOf, badgeTitle, badgeTone, commandsFor, copyWithFallback, filteredItems,
   groupedItems, queueModel, renderMcp, renderMcpDrawer, sourceBlocks,
@@ -251,4 +252,40 @@ test("invalid MCP badge explains the failure even without detail", () => {
   assert.equal(badgeTone(invalidFx), "bad");
   assert.match(badgeTitle(invalidFx), /mcp-sources.json 无效/);
   assert.match(badgeTitle({ok:false}), /来源内容未通过校验/);
+});
+
+test("drawer title is the server name and a direct open has no back link", () => {
+  const item = mcpFx.items.find((i) => i.display_name === "github");
+  const nodes = renderMcpDrawer(ctx(), item);
+  const title = findAll(nodes, (n) => n.attrs?.class === "drawer-title")[0];
+  assert.equal(flatText(title), "github");
+  assert.equal(flatText(nodes).includes("返回上一层"), false);
+  const subs = findAll(nodes, (n) => n.tag === "h3").map((n) => flatText(n));
+  assert.equal(subs[0], "能力三态");
+  const linked = renderMcpDrawer(ctx({ route: { ...route, focus: mcpRef(item), origin: "skill/acns-inbox" }, retreatFocus: () => {} }), item);
+  const back = findAll(linked, (n) => n.tag === "button" && flatText(n) === "返回上一层");
+  assert.equal(back.length, 1);
+  const linkedSubs = findAll(linked, (n) => n.tag === "h3").map((n) => flatText(n));
+  assert.equal(linkedSubs[0], "能力三态");
+  assert.ok(linkedSubs.indexOf("同一 Agent 上的 Skill") > linkedSubs.indexOf("能力三态"));
+});
+
+test("server list keeps a wide table and a narrow card for each server", () => {
+  const nodes = renderMcp(ctx());
+  const table = findAll(nodes, (n) => n.tag === "table" && String(n.attrs?.class || "").includes("server-table"))[0];
+  assert.ok(table);
+  const name = findAll(table, (n) => n.tag === "th" && String(n.attrs?.class || "").includes("server-name"))[0];
+  assert.equal(name.attrs.title, "Server");
+  const cards = findAll(nodes, (n) => String(n.attrs?.class || "").split(" ").includes("server-card"));
+  assert.ok(cards.length > 0);
+  assert.ok(cards.some((card) => flatText(card).includes("github")));
+  const dups = cards.filter((card) => flatText(card).includes("acme tools"));
+  const dupText = dups.map((card) => flatText(card));
+  assert.equal(dupText.filter((text) => text.includes("同显示名 1/2")).length, 1);
+  assert.equal(dupText.filter((text) => text.includes("同显示名 2/2")).length, 1);
+  const titles = dups.map((card) => card.children[0].children[0].attrs.title);
+  assert.equal(titles.filter((title) => title.includes("同显示名 1/2")).length, 1);
+  assert.equal(titles.filter((title) => title.includes("同显示名 2/2")).length, 1);
+  assert.equal(cards.some((card) => flatText(card).includes("声明了声明了")), false);
+  assert.ok(cards.some((card) => flatText(card).includes("声明了 · 可达")));
 });

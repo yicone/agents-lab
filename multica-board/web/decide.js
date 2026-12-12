@@ -17,6 +17,38 @@ export function isDecideStatus(issue) {
   return status === "in_review" || status === "blocked" || Boolean(issue?.governance_findings?.length);
 }
 
+/** Inbox badge: "?" is only for a first collection. A failed refresh keeps the last count. */
+export function inboxBadgeModel({ acm, total, unavailable, ageLabel, stateName }) {
+  const count = Number.isFinite(total) ? total : 0;
+  const unknown = {
+    text: "?",
+    tone: "unknown",
+    hidden: false,
+    stale: false,
+    title: "ACM Lab 数据未读取或不完整，待批准数量未知",
+  };
+  if (!acm) return unknown;
+  const shown = stateName || acm.collect_state;
+  const hasPrior = shown !== "never" && acm.collect_state !== "never" && acm.counts && acm.last_success_at;
+  if (!hasPrior) return unknown;
+  if (unavailable || shown !== "ok") {
+    return {
+      text: String(count),
+      tone: "bad",
+      hidden: false,
+      stale: true,
+      title: `旧数据 · ${ageLabel || "时间未知"}`,
+    };
+  }
+  return {
+    text: count ? String(count) : "",
+    tone: "bad",
+    hidden: count === 0,
+    stale: false,
+    title: `ACM Lab 待批准 ${count} 条`,
+  };
+}
+
 /** ACM Lab is the only workspace this page lists. Slug wins over display name. */
 export function pickAcmLab(workspaces) {
   const list = workspaces ?? [];

@@ -446,7 +446,12 @@ export function clockLine(plan, nowMs) {
 }
 
 function rawText(value) {
-  if (value && typeof value === "object") return value.name || value.id || "";
+  if (value && typeof value === "object") {
+    if (value.name && !isUuid(value.name)) return value.name;
+    if (isUuid(value.id)) return value.name || "已记录";
+    return value.name || value.id || "";
+  }
+  if (typeof value === "string" && isUuid(value)) return "已记录";
   if (value === null) return "null";
   if (value === "") return '""';
   return String(value);
@@ -482,7 +487,8 @@ function fieldNodes(h, field, kind) {
 function runtimeBits(h, value) {
   if (!value || typeof value !== "object") return rawText(value);
   const on = value.status === "online";
-  return h("span", { class: "rt" }, h("span", { class: `dot ${on ? "ok" : "off"}`, title: on ? "在线" : "离线" }), runtimeIcon(h, value.provider), value.name || value.id);
+  const label = value.name && !isUuid(value.name) ? value.name : (isUuid(value.id) ? "runtime" : (value.name || value.id || ""));
+  return h("span", { class: "rt", title: value.id || "" }, h("span", { class: `dot ${on ? "ok" : "off"}`, title: on ? "在线" : "离线" }), runtimeIcon(h, value.provider), label);
 }
 
 function evidenceMark(state) {
@@ -502,11 +508,34 @@ function crumbs(h, ctx, tail) {
   return h(
     "p",
     { class: "crumb" },
-    h("a", { href: "#/agents", onclick: (e) => ctx.leave(e) }, "Agents"),
+    h("a", { href: "#/running", onclick: (e) => ctx.leave(e) }, "运行监控"),
     " › ",
-    h("a", { href: "#/agents/plans", onclick: (e) => ctx.openList(e) }, "切换计划"),
+    h("a", { href: "#/running/changes", onclick: (e) => ctx.openList(e) }, "切换计划"),
     tail ? ` › ${tail}` : "",
   );
+}
+
+function actorBits(h, ctx, actor) {
+  const rawName = actor?.name || "";
+  const kind = actor?.kind || "未知";
+  const hiddenId = isUuid(rawName) ? rawName : (isUuid(actor?.id) ? actor.id : "");
+  const visibleName = isUuid(rawName) ? "" : rawName;
+  const label = visibleName ? `${visibleName}（${kind}）` : kind;
+  return [
+    h("span", { title: hiddenId || rawName }, label),
+    hiddenId ? copyButton(h, ctx, hiddenId, "复制 ID") : null,
+    actor?.verified === false ? h("span", { class: "tag" }, "声明 · 未验证") : null,
+  ];
+}
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function isUuid(value) {
+  return UUID_RE.test(String(value || "").trim());
+}
+
+function redactIds(text) {
+  return String(text).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi, "（标识见复制）");
 }
 
 function copyButton(h, ctx, text, label = "复制") {
@@ -514,6 +543,7 @@ function copyButton(h, ctx, text, label = "复制") {
     "button",
     {
       type: "button",
+      title: isUuid(text) ? text : null,
       disabled: !text,
       onclick: (event) => {
         if (!text) return;
@@ -817,8 +847,7 @@ export function renderPlanReview(h, ctx) {
         (plan.allow || []).map((ws) => ws.name).join("、") || "—",
         plan.allow?.length > 1 ? h("span", { class: "tag warn" }, `跨 ${plan.allow.length} 个 workspace`) : null,
         " · actor ",
-        `${plan.actor?.name || "未知"}（${plan.actor?.kind || "未知"}）`,
-        plan.actor?.verified === false ? h("span", { class: "tag" }, "声明 · 未验证") : null,
+        ...actorBits(h, ctx, plan.actor),
       ),
       h(
         "p",
@@ -883,7 +912,7 @@ export function renderPlanReview(h, ctx) {
           "div",
           { class: "plan-card" },
           h("button", { type: "button", onclick: () => ctx.toggleRaw() }, "查看原始 JSON"),
-          ctx.rawOpen ? h("pre", { class: "plan-command" }, JSON.stringify(plan.raw || plan, null, 2)) : null,
+          ctx.rawOpen ? h("pre", { class: "plan-command", title: "正文不展开 UUID；完整 JSON 在复制按钮里" }, redactIds(JSON.stringify(plan.raw || plan, null, 2))) : null,
         ),
     h(
       "p",
@@ -906,7 +935,7 @@ function renderGroup(h, ctx, group) {
     group.rows.length
       ? h(
           "div",
-          { class: "table-wrap" },
+          { class: "table-wrap plan-table-wrap" },
           h(
             "table",
             { class: "plan-table" },
@@ -933,6 +962,9 @@ function renderGroup(h, ctx, group) {
           ),
         )
       : null,
+    group.rows.length
+      ? h("div", { class: "plan-agent-cards" }, group.rows.map((row) => renderPlanCard(h, ctx, row)))
+      : null,
   );
 }
 
@@ -955,6 +987,41 @@ function activityText(activity) {
     return `读取 ${activity.pages ?? "?"} 页 · 去重后 ${activity.tasks ?? "?"} 个任务 · 完整性未知`;
   }
   return `读取 ${activity.pages ?? "?"} 页 · 去重后 ${activity.tasks ?? "?"} 个任务 · ${activity.complete ? "已穷尽" : "未穷尽"}`;
+}
+
+function renderPlanCard(h, ctx, row) {
+  const reasons = reasonSummary(row.reasons, row.contract === true);
+  const quiet = bucketOf(row) === "blocked" && noFieldChange(row);
+  const open = (event) => {
+    if (event.type === "keydown" && event.key !== "Enter" && event.key !== " ") return;
+    if (event.type === "keydown") event.preventDefault();
+    ctx.openRow(row, event.currentTarget);
+  };
+  return h(
+    "article",
+    { class: "plan-agent-card", tabindex: "0", onclick: open, onkeydown: open },
+    h("h4", null, row.agent_name),
+    h("p", { class: "muted" }, row.workspace_name),
+    h("p", null, "Runtime ", ...fieldNodes(h, row.fields?.runtime, "runtime")),
+    h("p", null, "模型 ", ...fieldNodes(h, row.fields?.model, "model")),
+    h("p", null, "推理 ", ...fieldNodes(h, row.fields?.effort, "effort")),
+    h("p", null, "Tier ", ...fieldNodes(h, row.fields?.tier, "tier")),
+    h(
+      "div",
+      { class: "plan-card-gates" },
+      ...EVIDENCE.map(([key, label]) => {
+        const mark = evidenceMark(row.evidence?.[key]);
+        return h("span", { class: `plan-gate ${mark.cls}` }, `${label} ${mark.mark}`);
+      }),
+    ),
+    h(
+      "p",
+      null,
+      quiet ? h("span", { class: "tag" }, "无字段变更") : null,
+      reasons.shown.join("、"),
+      reasons.extra ? ` +${reasons.extra}` : "",
+    ),
+  );
 }
 
 function renderPlanRow(h, ctx, row) {
@@ -1011,9 +1078,9 @@ export function renderPlanDrawer(h, ctx, row) {
       h("button", { type: "button", class: "drawer-close", "aria-label": "关闭", onclick: ctx.closeDrawer }, "×"),
     ),
     h("h3", { class: "drawer-sub" }, "身份"),
-    h("p", null, `${row.workspace_name} · ${row.workspace_id}`),
+    h("p", { title: row.workspace_id || "" }, row.workspace_name || "未知 workspace", isUuid(row.workspace_id) ? [" ", copyButton(h, ctx, row.workspace_id, "复制 ID")] : row.workspace_id ? [" · ", row.workspace_id] : null),
     row.archived === null ? h("p", null, "归档状态未知") : row.archived === true ? h("p", null, "已归档") : row.archived === "" ? h("p", { class: "mono" }, '""') : null,
-    h("p", { class: "mono" }, row.agent_id, " ", copyButton(h, ctx, row.agent_id, "复制")),
+    h("p", { title: isUuid(row.agent_id) ? row.agent_id : "" }, isUuid(row.agent_id) ? copyButton(h, ctx, row.agent_id, "复制 ID") : h("span", { class: "mono" }, row.agent_id || "—")),
     h("p", null, "所在 runtime ", rawText(row.fields.runtime?.old)),
     h("h3", { class: "drawer-sub" }, "字段 diff"),
     h(
@@ -1042,7 +1109,7 @@ export function renderPlanDrawer(h, ctx, row) {
     h("p", { class: "mono" }, `${row.source_version || ""} · ${row.fingerprint || ""}`),
     h("p", { class: "muted" }, "不是 CAS"),
     h("h3", { class: "drawer-sub" }, "原始行 JSON"),
-    h("pre", { class: "plan-command" }, JSON.stringify(row, null, 2)),
+    h("pre", { class: "plan-command", title: "正文不展开 UUID；完整 JSON 在复制按钮里" }, redactIds(JSON.stringify(row, null, 2))),
     copyButton(h, ctx, JSON.stringify(row), "复制"),
   ];
 }

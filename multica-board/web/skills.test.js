@@ -1398,3 +1398,18 @@ test("cloud drawer reads only clicked install and distinguishes empty, uncollect
   retry.attrs.onclick();
   assert.deepEqual(calls[1],[item.name,path,"SKILL.md",install]);
 });
+
+test("skill drawer title is the object name and a direct open has no back link", () => {
+  const item = simpleItem({ name: "acns-inbox", channel_label: "自建", source_label: "自建" });
+  const tree = { children: renderSkillDrawer(renderCtx(basePayload([item])), item) };
+  const title = findAll(tree, (node) => node.attrs?.class === "drawer-title")[0];
+  assert.equal(textOf(title), "acns-inbox");
+  assert.equal(textOf(tree).includes("返回上一层"), false);
+  const headings = findAll(tree, (node) => node.tag === "h3").map((node) => textOf(node));
+  assert.equal(headings[0], "能力三态");
+  const linked = { children: renderSkillDrawer({ ...renderCtx(basePayload([item])), route: { focus: "acns-inbox", origin: "agent/builder" }, linkedMcp: [], retreatFocus() {} }, item) };
+  assert.equal(findAll(linked, (node) => node.tag === "button" && textOf(node) === "返回上一层").length, 1);
+  const linkedHeadings = findAll(linked, (node) => node.tag === "h3").map((node) => textOf(node));
+  assert.ok(linkedHeadings.indexOf("同一 Agent 上的 MCP") > 0);
+  assert.ok(linkedHeadings.indexOf("同一 Agent 上的 MCP") > linkedHeadings.indexOf("能力三态"));
+});

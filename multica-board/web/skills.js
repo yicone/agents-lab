@@ -1124,7 +1124,7 @@ function focusLinks(ctx, item) {
         }, link.label))))
         : h("p", { class: "muted" }, "没有同一 Agent 上的 MCP 绑定。"),
     ]) : null,
-    ctx.retreatFocus ? h("p", null, h("button", { type: "button", "aria-label": "返回上一层", onclick: ctx.retreatFocus }, "返回上一层")) : null,
+    ctx.route?.origin && ctx.retreatFocus ? h("p", null, h("button", { type: "button", "aria-label": "返回上一层", onclick: ctx.retreatFocus }, "返回上一层")) : null,
   ];
 }
 
@@ -1133,9 +1133,8 @@ export function renderSkillDrawer(ctx, item) {
   const suggestions = driftSuggestions(item);
   const close = h("button", { type: "button", class: "drawer-close", "aria-label": "关闭", onclick: ctx.closeDrawer }, "×");
   if (isGrokBot(item)) return [
-    h("header", { class: "drawer-head" }, h("span", { class: "mono" }, item.name), close),
-    h("h2", { class: "drawer-title", tabindex: "-1" }, visibleLabel(item.source_label) || "Grok Bot"),
-    ...focusLinks(ctx, item),
+    h("header", { class: "drawer-head" }, h("div", null, h("span", { class: "tag" }, visibleLabel(item.source_label) || "Grok Bot")), close),
+    h("h2", { class: "drawer-title", tabindex: "-1" }, item.name),
     section(h, "能力三态", [renderTriState(h, skillTriState(item)), h("p", { class: "muted" }, TRI_LEGEND)]),
     section(h, "证据范围", [h("p", null, item.evidence_detail), line(h, "只读来源", item.manifest_path), item.export ? line(h, "导出时间", item.export.exported_at) : null, h("p", { class: "muted" }, item.export ? "只读导出样本；后续由 Steward 重新导出覆盖，不调用 Grok Bot API。" : "仅展示 Git 清单中的名称声明；不调用 Grok 接口，不表示所有 Bot 均已实测。")]),
     bodyHashSection(h, item),
@@ -1146,11 +1145,11 @@ export function renderSkillDrawer(ctx, item) {
     section(h, "版本", [notApplicable(h, "Grok Bot 清单没有版本")]),
     section(h, "Runtime", [notApplicable(h, "Grok Bot 名称声明不是本机 Runtime 安装证据")]),
     item.related_skill_name ? section(h, "同名关联", [h("p", null, `本机或 Workspace 另有同名技能 ${item.related_skill_name}；保留独立条目。`), h("button", { type: "button", class: "text-btn", onclick: e => ctx.focusSkill(item.related_skill_name, e.currentTarget) }, "查看同名技能")]) : null,
+    ...focusLinks(ctx, item),
   ].filter(Boolean);
   return [
-    h("header", { class: "drawer-head" }, h("div", null, h("span", { class: "mono" }, item.name), item.scope ? h("span", { class: "tag" }, item.scope) : null), close),
-    h("h2", { class: "drawer-title", tabindex: "-1" }, visibleLabel(item.channel_label) || "Skill"),
-    ...focusLinks(ctx, item),
+    h("header", { class: "drawer-head" }, h("div", null, h("span", { class: "tag" }, visibleLabel(item.channel_label) || "Skill"), item.scope ? h("span", { class: "tag" }, item.scope) : null), close),
+    h("h2", { class: "drawer-title", tabindex: "-1" }, item.name),
     section(h, "能力三态", [renderTriState(h, skillTriState(item)), h("p", { class: "muted" }, TRI_LEGEND)]),
     section(h, "来源与权责", [
       line(h, "来源", visibleLabel(item.source_label)),
@@ -1190,6 +1189,7 @@ export function renderSkillDrawer(ctx, item) {
     section(h, "定制与兼容约束", customSection(h, item)),
     section(h, "Skill 正文", contentSection(h, ctx, item)),
     section(h, "Workspace（跨 Workspace）", cloudSection(h, item)),
+    ...focusLinks(ctx, item),
     section(h, "在终端处理", [
       h("p", { class: "muted" }, READONLY_LINE),
       item.command ? h("p", { class: "command" }, h("code", null, item.command), h("button", { type: "button", onclick: (e) => copyCommand(e.currentTarget, item.command) }, "复制")) : null,

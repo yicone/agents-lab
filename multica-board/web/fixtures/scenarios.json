@@ -13,6 +13,11 @@
   "issues",
   "changes"
  ],
+ "inbox-stale": [
+  "meta",
+  "issues",
+  "changes"
+ ],
  "decide-gap": [
   "meta",
   "issues",

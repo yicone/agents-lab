@@ -164,7 +164,15 @@ test("an enabled shadow stays read-only and a closed switch shows no suggestion"
   assert.match(box, /样本 3/);
   assert.match(box, /避开该 runtime/);
   assert.match(box, /未执行/);
-  assert.match(box, new RegExp(WORKSPACE));
+  assert.match(box, /批准范围已记录/);
+  const titles = [];
+  const walkTitles = (node) => {
+    if (!node || typeof node !== "object") return;
+    if (node.attrs?.title) titles.push(String(node.attrs.title));
+    for (const child of node.children || []) walkTitles(child);
+  };
+  for (const node of nodes) walkTitles(node);
+  assert.ok(titles.some((title) => title.includes(WORKSPACE)));
   assert.match(box, /范围内 run 3/);
   assert.match(box, /范围外 run 2/);
   assert.match(box, /未改派单/);
@@ -203,6 +211,29 @@ test("an enabled shadow stays read-only and a closed switch shows no suggestion"
   }), "影子建议");
   assert.match(unsafe, /不展示，也不执行/);
   assert.doesNotMatch(unsafe, /rt-hermes/);
+});
+
+test("evidence body uses issue, agent and time, and keeps the run UUID on the title", () => {
+  const report = structuredClone(payload.report);
+  const run = report.runs[0];
+  run.run_id = "5305f7b9-1111-4111-8111-111111111111";
+  run.issue_identifier = "ACM-1";
+  run.agent_name = "Builder";
+  const nodes = renderRunMetrics({ h: vnode, route: {}, runMetrics: { ...payload, report } });
+  const page = textOf({ children: nodes });
+  assert.doesNotMatch(page, /[0-9a-f]{8}-[0-9a-f]{4}-/);
+  assert.match(page, /ACM-1 · Builder/);
+  const summaries = [];
+  const walk = (node) => {
+    if (!node || typeof node !== "object") return;
+    if (node.tag === "summary" && String(node.attrs?.title || "").includes(run.run_id)) summaries.push(node);
+    for (const child of node.children || []) walk(child);
+  };
+  for (const node of nodes) walk(node);
+  assert.equal(summaries.length, 1);
+  const quota = report.runs.find((item) => item.failure_class === "quota");
+  assert.match(page, new RegExp(`状态 ${quota.status}`));
+  assert.match(page, new RegExp(`失败分类 ${quota.failure_class}`));
 });
 
 test("the running subnav points at the read-only page", () => {
