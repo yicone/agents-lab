@@ -12,6 +12,7 @@ from datetime import datetime, timezone
 import fcntl
 
 from .approval import Refused
+from .mounts import same_mount
 from .plan import (_sha, _private_dir as _make_private, _write, canonical,
                    _artifact_info, _artifact_read)
 from .policy import MAX_FILE_BYTES, Policy
@@ -130,11 +131,34 @@ def mark_locked(state, ids):
             private_write(path, b'concurrent_or_incomplete_recovery\n')
 
 
-def check_filesystem(root, state):
-    """Private staging must support same-filesystem rename/link before mutation."""
+def check_filesystem(root, state, paths=()):
+    """Require the same mount before approval consumption/backup/target writes.
+
+    Check all existing destination parents too: a skill or reference directory
+    may itself be a bind mount. Missing parents inherit their nearest existing
+    ancestor's mount; no directory or probe file is created during preflight.
+    """
+    root = Path(root)
     with open_directory(root) as target, open_directory(state) as private:
-        if os.fstat(target).st_dev != os.fstat(private).st_dev:
-            raise Refused('staging_cross_device')
+        same_mount(target, private)
+        # An existing transactions directory can itself be a bind mount.
+        try:
+            with open_directory(Path(state) / 'transactions') as staging:
+                same_mount(target, staging)
+        except UnsafeIO as exc:
+            if exc.state != 'absent':
+                raise
+        parents = {Path(relative(path)).parent for path in paths}
+        for parent in parents:
+            while str(parent) != '.':
+                try:
+                    with open_directory(root / parent) as destination:
+                        same_mount(destination, private)
+                    break
+                except UnsafeIO as exc:
+                    if exc.state != 'absent':
+                        raise
+                    parent = parent.parent
 
 
 def write_file(root, path, before, after, state, audit_id, changed, *, hook=None):
@@ -145,15 +169,20 @@ def write_file(root, path, before, after, state, audit_id, changed, *, hook=None
     the exclusive link and is never overwritten. This is not atomic replacement.
     """
     relative(path)
-    check_filesystem(root, state)
+    try:
+        check_filesystem(root, state)
+    except Refused:
+        raise OSError('staging_mount_changed') from None
     scratch = state / 'transactions'
     private_directory(scratch)
     scratch = scratch / audit_id
     private_directory(scratch)
     dest = root / path
     with open_directory(dest.parent) as parent, open_directory(scratch) as staging:
-        if os.fstat(parent).st_dev != os.fstat(staging).st_dev:
-            raise OSError('staging_cross_device')
+        try:
+            same_mount(parent, staging)
+        except Refused:
+            raise OSError('staging_mount_changed') from None
         old = None
         staged = 'new-' + str(uuid.uuid4())
         retired = 'old-' + str(uuid.uuid4())

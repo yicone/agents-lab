@@ -17,7 +17,7 @@ from .domains.common import UUID
 from .gitio import GitError, GitReader, LocalWriter
 from .plan import (_artifact_read, _sha, _tree, _live, _safe_files, validate_plan)
 from .safe_io import UnsafeIO, open_directory
-from .transaction import locked, relative, backup, mark_locked, mkdirs
+from .transaction import locked, relative, backup, mark_locked, mkdirs, check_filesystem
 from .validation import parse_json, InvalidDocument
 
 
@@ -105,6 +105,9 @@ def rollback(audit_id, reader, live, state, cli, *, issue, comment_id, action,
                 reverse['items'].append(inverse)
                 pairs.append((inverse, current, restored))
             else:
+                if box_direction:
+                    check_filesystem(live, state, paths=[i['target_id'].split(':', 1)[1] + '/' + f['path']
+                                     for i, _, _ in pairs for f in i['files']])
                 consume(state, plan, entry['approval'], rollback_id=audit_id)
                 entry['backup_path'] = backup(state, plan, entry['audit_id'], pairs)
                 ids = [i['target_id'] for i, _, _ in pairs]

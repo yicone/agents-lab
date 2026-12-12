@@ -231,6 +231,9 @@ def apply_writeback(plan, reader, live, state, cli, *, issue, comment_id, action
                 code = 5
             else:
                 gate = gate_check(plan, state, pairs)
+                if plan['direction'] == 'git-to-box':
+                    check_filesystem(live, state, paths=[i['target_id'].split(':', 1)[1] + '/' + f['path']
+                                     for i, _, _ in pairs for f in i['files']])
                 entry['targets'] = target_records(plan, 'refused')
                 save_gate(state, gate)
                 consume(state, plan, entry['approval'])
