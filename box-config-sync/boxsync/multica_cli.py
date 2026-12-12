@@ -38,6 +38,8 @@ def assert_read_only(args):
 
 
 class CliRunner:
+    ASSERT_ARGS = staticmethod(assert_read_only)
+
     def __init__(self, binary=None, profile=BOX_MULTICA_PROFILE, offline=False, timeout=30, interval=1, server_url=None, env_provider=None):
         self.binary = binary or os.environ.get("MULTICA_CLI_PATH") or str(BOX_MULTICA_EXECUTABLE)
         self.profile, self.offline, self.timeout, self.interval = profile, offline, timeout, interval
@@ -45,7 +47,7 @@ class CliRunner:
         self._last = 0
 
     def run(self, args, workspace_id=None):
-        assert_read_only(args)
+        self.ASSERT_ARGS(args)
         if workspace_id is not None and not _UUID.fullmatch(workspace_id):
             raise CommandNotAllowed("invalid_workspace")
         if self.offline:
@@ -105,3 +107,20 @@ class CliRunner:
                         proc.wait()
         except OSError:
             raise CliError() from None
+
+
+def assert_approval_read_only(args):
+    args = tuple(args)
+    if args == ("auth", "status"):
+        return
+    if len(args) == 3 and args[:2] == ("issue", "get") and re.fullmatch(r"ACM-[1-9][0-9]*", args[2]):
+        return
+    if (len(args) == 6 and args[:3] == ("issue", "comment", "list")
+            and _UUID.fullmatch(args[3]) and args[4] == "--thread" and _UUID.fullmatch(args[5])):
+        return
+    raise CommandNotAllowed("command_not_allowed")
+
+
+class ApprovalCliRunner(CliRunner):
+    """Approval reads have a separate grammar; collection stays unchanged."""
+    ASSERT_ARGS = staticmethod(assert_approval_read_only)

@@ -1,0 +1,14 @@
+{
+  "schema": "boxsync-approvers/v1",
+  "members": ["96bd45ba-db48-4540-938b-aa2ad684481c"],
+  "denied_members": [
+    "d590075f-bec5-4983-b27f-94e2b095c5e3",
+    "29db547c-062a-492c-80cb-1fc10dc33e33",
+    "6f200f24-e5f7-4662-9ed0-ea6357c50cb1",
+    "6da98acd-e914-4724-ae6e-517fcfeb0947",
+    "9b699218-d030-4a99-b57f-a81216b691b1",
+    "81fd89e3-a9d5-47ca-9f5e-86587f230b7d"
+  ],
+  "require_signature": false,
+  "ssh_allowed_signers": []
+}

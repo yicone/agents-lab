@@ -209,3 +209,114 @@ class GitReader:
             return {"state": "ok", "items": rows, "commit": commit}
         except (GitError, ValueError, UnicodeError) as exc:
             return {"state": exc.state if isinstance(exc, GitError) else "error", "items": []}
+
+
+class LocalWriter:
+    """Separate allowlist for local delivery. No push, gh, reset or hook bypass."""
+    ALLOWED = frozenset(('status', 'rev-parse', 'merge-base', 'worktree', 'add', 'diff', 'commit', 'bundle'))
+
+    def __init__(self, repo):
+        self.repo = Path(repo)
+
+    def run(self, command, *args):
+        if command not in self.ALLOWED:
+            raise GitError('write_command_denied')
+        env = {k: v for k, v in os.environ.items() if not k.startswith('GIT_')}
+        env.update(GIT_TERMINAL_PROMPT='0', GIT_NO_REPLACE_OBJECTS='1')
+        try:
+            result = subprocess.run(['git', '-C', str(self.repo), command, *map(str, args)],
+                                    env=env, stdin=subprocess.DEVNULL, capture_output=True,
+                                    timeout=60, check=False)
+        except (OSError, subprocess.SubprocessError):
+            raise GitError('local_git_failed') from None
+        if result.returncode or len(result.stdout) > MAX_OUTPUT:
+            raise GitError('local_git_failed')
+        return result.stdout
+
+    def clean(self, base):
+        if self.run('rev-parse', 'HEAD').decode().strip() != base or self.run('status', '--porcelain', '--untracked-files=all'):
+            raise GitError('worktree_not_clean')
+
+    def tool_guard(self):
+        if self.run('status', '--porcelain', '--untracked-files=all'):
+            raise GitError('tool_dirty')
+        head = self.run('rev-parse', 'HEAD').strip()
+        ancestor = self.run('merge-base', 'HEAD', 'origin/main').strip()
+        if head != ancestor:
+            raise GitError('tool_not_on_main')
+
+    def new_worktree(self, state, plan):
+        from .plan import _private_dir
+        _private_dir(state / 'worktrees')
+        work = state / 'worktrees' / plan['plan_id']
+        if work.exists() or work.is_symlink():
+            raise GitError('worktree_exists')
+        self.run('worktree', 'add', '-b', 'box-sync/' + plan['plan_id'], work, plan['base']['git_commit'])
+        LocalWriter(work).clean(plan['base']['git_commit'])
+        return work
+
+    def finish(self, state, plan, issue, *, rollback_of=None):
+        from .plan import _private_dir, _sha, _tree, _live, canonical
+        from .transaction import mkdirs, write_file
+        from .domains.common import directory_names
+        from datetime import datetime, timezone
+        # Build a manifest compatible with the existing Board export reader.
+        root = self.repo / 'grok-workflows/skills-user'
+        names, status = directory_names(root, Policy())
+        if status not in ('ok', 'absent'):
+            raise GitError('manifest_unavailable')
+        skills, files, seen = [], [], set()
+        for name in names:
+            bodies = _live(root / name)
+            if 'SKILL.md' not in bodies:
+                raise GitError('manifest_missing_skill')
+            title, flags = frontmatter(bodies['SKILL.md'])
+            if not title or title in seen:
+                raise GitError('manifest_duplicate_name')
+            seen.add(title)
+            for path, body in sorted(bodies.items()):
+                files.append({'path': 'skills-user/' + name + '/' + path, 'skill': name,
+                              'sha256': _sha(body), 'bytes': len(body)})
+            skills.append({'slug': name, 'name': title, 'sha256': _sha(bodies['SKILL.md']),
+                           'bytes': len(bodies['SKILL.md']), 'file_count': len(bodies),
+                           'total_bytes': sum(map(len, bodies.values())), 'tree_sha256': _tree(bodies)})
+        if len(skills) > 200 or len(files) > 2000:
+            raise GitError('manifest_too_large')
+        manifest = canonical({'schema': 'grok-workflows-manifest/v1', 'hash_algorithm': 'sha256',
+                              'exported_at': datetime.now(timezone.utc).isoformat(),
+                              'bot_name': 'Grok Bot shared workflows', 'bot_id': None,
+                              'file_count': len(files), 'files': files, 'skills_user': {
+                                  'count': len(skills), 'file_count': len(files), 'skills': skills}})
+        from .safe_io import read_file
+        previous = read_file(self.repo, 'grok-workflows/manifest.json')
+        if previous.state not in ('observed', 'absent'):
+            raise GitError('manifest_unavailable')
+        mkdirs(self.repo, 'grok-workflows', [])
+        write_file(self.repo, 'grok-workflows/manifest.json',
+                   previous.data if previous.state == 'observed' else None, manifest,
+                   state, plan['plan_id'], [])
+        self.run('add', '--', 'grok-workflows')
+        paths = self.run('diff', '--cached', '--name-only', '-z').split(b'\0')
+        allowed = {('grok-workflows/skills-user/' + i['target_id'].split(':', 1)[1] + '/' + f['path']).encode()
+                   for i in plan['items'] for f in i['files']}
+        allowed.add(b'grok-workflows/manifest.json')
+        if any(p and p not in allowed for p in paths):
+            raise GitError('unexpected_staged_path')
+        verb = 'Restore workflow files' if rollback_of else 'Synchronize approved workflow files'
+        self.run('commit', '-m', f'{verb} for {issue} using plan {plan["plan_sha256"]}.')
+        commit = self.run('rev-parse', 'HEAD').decode().strip()
+        self.clean(commit)
+        committed_paths = self.run('diff', '--name-only', '-z', plan['base']['git_commit'], commit).split(b'\0')
+        if any(p and p not in allowed for p in committed_paths):
+            raise GitError('unexpected_committed_path')
+        if GitReader(self.repo, commit).file('grok-workflows/manifest.json') != manifest:
+            raise GitError('manifest_readback_failed')
+        _private_dir(state / 'bundles')
+        alias = 'bundles/' + commit + '.bundle'
+        bundle = state / alias
+        if bundle.exists():
+            raise GitError('bundle_exists')
+        self.run('bundle', 'create', bundle, plan['base']['git_commit'] + '..HEAD')
+        bundle.chmod(0o600)
+        self.run('bundle', 'verify', bundle)
+        return commit, alias
