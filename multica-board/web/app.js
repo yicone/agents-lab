@@ -8,6 +8,7 @@ import {
   filterDecide,
   formatSince,
   formatWait,
+  inboxBadgeModel,
   pickAcmLab,
   readStatusChanges,
   recentMotion,
@@ -1050,13 +1051,19 @@ function renderChrome() {
   renderSubnav();
   const total = state.meta ? currentDecide().summary.total : 0;
   const acm = acmWorkspace();
-  const unknown = !state.meta || Boolean(state.fetchError) || !acm || acm.collect_state !== "ok" || !acm.counts;
+  const inbox = inboxBadgeModel({
+    acm,
+    total,
+    unavailable: !state.meta || Boolean(state.fetchError),
+    stateName: acm ? wsState(acm) : "",
+    ageLabel: acm?.last_success_at ? ago(acm.last_success_at) : "",
+  });
   for (const badge of [document.getElementById("issues-badge"), document.getElementById("decide-badge")].filter(Boolean)) {
-    badge.hidden = !unknown && total === 0;
-    badge.textContent = unknown ? "?" : total ? String(total) : "";
-    badge.className = `tab-badge tone-${unknown ? "unknown" : "bad"}`;
-    badge.title = unknown ? "ACM Lab 数据未读取或不完整，待批准数量未知" : `ACM Lab 待批准 ${total} 条`;
-    badge.setAttribute("aria-label", badge.title);
+    badge.hidden = inbox.hidden;
+    badge.textContent = inbox.text;
+    badge.className = `tab-badge tone-${inbox.tone}${inbox.stale ? " is-stale" : ""}`;
+    badge.title = inbox.title;
+    badge.setAttribute("aria-label", inbox.title);
   }
   const mcpBadge = document.getElementById("mcp-badge");
   if (mcpBadge) {
@@ -1206,6 +1213,24 @@ function renderSubnav() {
     link.classList.toggle("active", current === path);
     link.setAttribute("aria-current", current === path ? "page" : "false");
   });
+  bindSubnavScroll(el);
+  requestAnimationFrame(() => syncSubnav(el));
+}
+
+function bindSubnavScroll(el) {
+  if (!el || el.dataset.scrollBound === "1") return;
+  el.dataset.scrollBound = "1";
+  el.addEventListener("scroll", () => syncSubnav(el, false), { passive: true });
+  window.addEventListener("resize", () => syncSubnav(el));
+}
+
+function syncSubnav(el, center = true) {
+  if (!el || el.hidden) return;
+  const narrow = window.matchMedia("(max-width: 760px)").matches;
+  const active = el.querySelector("a.active");
+  if (center && narrow && active) active.scrollIntoView({ inline: "center", block: "nearest" });
+  const overflowEnd = el.scrollWidth - el.clientWidth - el.scrollLeft > 2;
+  el.classList.toggle("subnav-overflow-end", overflowEnd);
 }
 
 function renderContainer() {

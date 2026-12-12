@@ -1,4 +1,4 @@
-import { TRI_LEGEND, mcpTriState, renderTriState } from "./capability-state.js";
+import { TRI_LEGEND, mcpTriState, renderTriState, triLines } from "./capability-state.js";
 
 /** MCP page (ACM-378 schema 2): one row per raw server name across local tools,
  * the repo's project-level files, and workspace libraries. Read-only. */
@@ -466,8 +466,8 @@ function repoCellNode(h, item, payload) {
     const title = [f.path, f.detail || "", sym === "●" && cells ? "" : ""].filter(Boolean).join(" · ");
     parts.push(h("span", { class: `entry-chip ${cls}`, title: title || f.path }, `${f.location} ${sym}`));
   }
-  if (!parts.length) return h("td", { class: "repo-entries" }, "");
-  return h("td", { class: "repo-entries" },
+  if (!parts.length) return h("td", { class: "repo-entries path-wrap" }, "");
+  return h("td", { class: "repo-entries path-wrap" },
     h("div", { class: "repo-group" },
       h("div", { class: "repo-name muted" }, payload?.repos?.[0]?.label || ""),
       parts));
@@ -493,7 +493,7 @@ function cloudCellNode(h, item, payload) {
       return h("div", null, unknownWs.slice(0, 3).map((ws) =>
         h("div", { class: "cloud-ws" }, h("span", { class: "unknown" }, `? ${names.get(ws) || ws} 没读到`))));
     }
-    return h("span", { class: "muted" }, "Workspace 未配置");
+    return h("span", { class: "muted ws-unconfigured" }, "Workspace 未配置");
   }
   const nodes = wsEntries.slice(0, 3).map((w) => {
     if (w.kind === "own") {
@@ -581,8 +581,8 @@ function row(ctx, tools, item, payload) {
       ctx.focusMcp(item.id, e.currentTarget);
     },
   },
-    h("td", null,
-      h("span", { class: "mono" }, item.display_name),
+    h("td", { class: "server-name" },
+      h("span", { class: "mono server-name-text", title: item.display_name }, item.display_name),
       item.display_dup
         ? h("span", { class: "muted", title: "显示名相同，原名不同（空白、长度或脱敏后相同）" },
             `（同显示名 ${item.display_dup.index}/${item.display_dup.total}）`)
@@ -599,7 +599,7 @@ function row(ctx, tools, item, payload) {
     h("td", { class: "cloud-cell" }, cloudCellNode(h, item, payload)),
     ...tools.map((tool) => cellNode(h, item, tool)),
     repoCellNode(h, item, payload),
-    h("td", { class: "mono version-col" }, h("div", { class: "cell-ellipsis" }, transportCell(h, item))),
+    h("td", { class: "mono version-col", title: (item.transports || []).join(" / ") || "unknown" }, h("div", { class: "cell-ellipsis" }, transportCell(h, item))),
     h("td", null, consistencyTag(h, item)));
 }
 
@@ -616,17 +616,17 @@ function table(ctx, tools, groups, payload) {
     (payload.items || []).filter((i) => i.tools?.[tool.id] === "direct" || i.tools?.[tool.id] === "off").length,
   ]));
   const head = h("tr", null,
-    h("th", null, "Server"),
+    h("th", { class: "server-name", title: "Server" }, "Server"),
     h("th", { class: "tri-col", title: TRI_LEGEND }, "三态"),
-    h("th", { class: "channel-col" }, "来源 / 出现位置"),
+    h("th", { class: "channel-col", title: "来源 / 出现位置" }, "来源 / 出现位置"),
     h("th", { title: "Workspace（跨 Workspace）" }, "Workspace"),
     ...tools.map((tool) =>
-      h("th", { class: "tool-col", title: columnTitle(tool) },
-        tool.short_label || tool.label,
+      h("th", { class: "tool-col", title: [tool.label, columnTitle(tool)].filter(Boolean).join("\n") },
+        h("span", { class: "tool-label" }, tool.short_label || tool.label),
         h("small", null, tool.files?.[0] && FILE_STATE_UNKNOWN.has(tool.files[0].state) ? "?" : String(visible.get(tool.id) || 0)))),
-    h("th", { class: "tool-col repo-col", title: "仓库入口" }, "仓库入口"),
+    h("th", { class: "tool-col repo-col", title: "仓库入口" }, h("span", { class: "tool-label" }, "仓库入口")),
     h("th", { class: "version-col", title: "传输方式；各处不同时全部列出" }, "传输"),
-    h("th", null, "一致性"));
+    h("th", { title: "一致性" }, "一致性"));
   const body = [];
   for (const group of groups) {
     const open = ctx.expandedMcp?.has(group.id);
@@ -648,8 +648,85 @@ function table(ctx, tools, groups, payload) {
   if (!groups.length) {
     body.push(h("tr", null, h("td", { class: "empty", colspan }, "没有符合筛选的 server")));
   }
-  return h("div", { class: "table-wrap sticky-head", tabindex: "-1" },
-    h("table", { class: "skills-table" }, h("thead", null, head), h("tbody", null, body)));
+  return h("div", { class: "server-board" },
+    h("div", { class: "table-wrap sticky-head server-table-wrap", tabindex: "-1" },
+      h("table", { class: "skills-table server-table" }, h("thead", null, head), h("tbody", null, body))),
+    serverCards(ctx, tools, groups, payload));
+}
+
+function workspacePlain(item, payload) {
+  const wsEntries = item.workspace_entries || [];
+  if (!wsEntries.length) {
+    const u = payload?.unknown || {};
+    if (u.multica === "never") return "—";
+    if ([...(u.library || []), ...(u.bindings || [])].length) return "Workspace 未读到";
+    return "Workspace 未配置";
+  }
+  const name = wsEntries[0].workspace_name || "Workspace";
+  return wsEntries.length > 1 ? `${name} +${wsEntries.length - 1}` : name;
+}
+
+function toolSymbol(value) {
+  if (value === "direct" || value === "off") return "●";
+  if (value === "missing") return "✕";
+  if (value === "unknown") return "?";
+  if (value === "not_applicable") return "∅";
+  return "·";
+}
+
+function toolSymbolNode(h, item, tool) {
+  const value = item.tools?.[tool.id] ?? null;
+  const title = `${tool.label || tool.id}\n${cellTitleFor(item, tool, value)}`;
+  const cls = value === "direct" ? "direct" : value === "off" ? "off" : value === "missing" ? "missing" : value === "unknown" ? "unknown" : value === "not_applicable" ? "not-applicable" : "none";
+  return h("span", { class: `tool-mark ${cls}`, title }, toolSymbol(value), value === "off" ? h("sup", null, "停") : null);
+}
+
+function compactTri(h, item) {
+  const state = mcpTriState(item);
+  const lines = triLines(state);
+  const title = [...lines.map(([name, value]) => `${name}：${value}`), state.detail || ""].filter(Boolean).join("\n");
+  return h("span", { class: "server-tri", title }, lines.map(([name, value]) => `${name}${value}`).join(" · "));
+}
+
+function serverCard(ctx, tools, item, payload) {
+  const { h } = ctx;
+  const ws = workspacePlain(item, payload);
+  const open = (event) => {
+    if (event.type === "keydown" && event.key !== "Enter" && event.key !== " ") return;
+    if (event.type === "keydown") event.preventDefault();
+    ctx.focusMcp(item.id, event.currentTarget);
+  };
+  return h("article", {
+    class: `server-card${item.quiet ? " quiet" : ""}`,
+    tabindex: "0",
+    onclick: open,
+    onkeydown: open,
+  },
+    h("div", { class: "server-card-top" },
+      h("span", { class: "mono server-card-name", title: item.display_name }, item.display_name),
+      consistencyTag(h, item)),
+    h("div", { class: "server-card-mid" },
+      compactTri(h, item),
+      h("span", { class: "muted server-card-source" }, visibleLabel(item.source_label))),
+    h("div", { class: "server-card-tools" },
+      h("span", { class: "ws-unconfigured", title: ws }, ws),
+      ...tools.map((tool) => toolSymbolNode(h, item, tool))));
+}
+
+function serverCards(ctx, tools, groups, payload) {
+  const { h } = ctx;
+  const nodes = [];
+  for (const group of groups) {
+    const open = ctx.expandedMcp?.has(group.id);
+    const shown = open ? group.items : group.items.slice(0, GROUP_LIMIT);
+    const rest = group.items.length - shown.length;
+    nodes.push(h("h3", { class: "server-card-group" }, group.label, h("span", { class: "muted" }, ` · ${group.items.length}`)));
+    for (const item of shown) nodes.push(serverCard(ctx, tools, item, payload));
+    const moreLabel = rest > 0 ? `显示其余 ${rest} 条` : open && group.items.length > GROUP_LIMIT ? `收起到 ${GROUP_LIMIT} 条` : "";
+    if (moreLabel) nodes.push(h("button", { type: "button", class: "text-btn", onclick: () => ctx.toggleMcpGroup(group.id) }, moreLabel));
+  }
+  if (!groups.length) nodes.push(h("p", { class: "empty" }, "没有符合筛选的 server"));
+  return h("div", { class: "server-cards" }, nodes);
 }
 
 function queue(ctx, payload) {
@@ -1018,7 +1095,7 @@ function mcpFocusLinks(h, ctx, item) {
         }, link.name))))
         : h("p", { class: "muted" }, "没有同一 Agent 上的 Skill 绑定。"),
     ]),
-    ctx.retreatFocus ? h("p", null, h("button", { type: "button", "aria-label": "返回上一层", onclick: ctx.retreatFocus }, "返回上一层")) : null,
+    ctx.route?.origin && ctx.retreatFocus ? h("p", null, h("button", { type: "button", "aria-label": "返回上一层", onclick: ctx.retreatFocus }, "返回上一层")) : null,
   ];
 }
 
@@ -1028,17 +1105,17 @@ export function renderMcpDrawer(ctx, item) {
   return [
     h("header", { class: "drawer-head" },
       h("div", null,
-        h("span", { class: "mono" }, item.display_name),
+        h("span", { class: "tag" }, visibleLabel(item.source_label) || "MCP"),
         (item.transports || []).map((t) => h("span", { class: "tag" }, t))),
       close),
-    h("h2", { class: "drawer-title", tabindex: "-1" }, visibleLabel(item.source_label)),
-    ...mcpFocusLinks(h, ctx, item),
+    h("h2", { class: "drawer-title", tabindex: "-1" }, item.display_name),
     section(h, "能力三态", [renderTriState(h, mcpTriState(item)), h("p", { class: "muted" }, TRI_LEGEND)]),
     drawerSourceScope(h, item),
     drawerConsistency(h, item),
     drawerFiles(h, item, ctx.mcp, "global", "本机工具配置"),
     drawerFiles(h, item, ctx.mcp, "project", "仓库项目级"),
     drawerWorkspace(h, ctx, item),
+    ...mcpFocusLinks(h, ctx, item),
     drawerTerminal(h, ctx, item, ctx.mcp),
   ].filter(Boolean);
 }

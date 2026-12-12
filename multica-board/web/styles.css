@@ -837,7 +837,9 @@ a.decide-title:hover { color: var(--accent); text-decoration: underline; }
 .focus-origin { margin: 4px 0 8px; }
 .focus-actions { display: flex; gap: 8px; margin-top: 16px; }
 .focus-actions button { border: 1px solid var(--line); background: var(--panel); color: var(--text); border-radius: 4px; padding: 4px 10px; cursor: pointer; }
-.drawer-title:focus, .focus-state h2:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+.drawer-title:focus { outline: none; }
+.drawer-title:focus-visible { outline: none; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.focus-state h2:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
 .attention-queue { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
 .attention-queue h2 { margin: 0 0 8px; font-size: 14px; }
 .attention-compact { display: none; }
@@ -895,6 +897,44 @@ a.decide-title:hover { color: var(--accent); text-decoration: underline; }
 .board-main .skills-table:has([data-skill-column]:not([hidden])) { width: max-content; min-width: 100%; table-layout: auto; }
 .board-main .skills-table:has([data-skill-column]:not([hidden])) .tool-col { width: 60px; }
 .board-main .skills-table .tool-mark, .queue-item { min-width: 24px; min-height: 24px; }
+.board-main .skills-table.server-table { width: max-content; min-width: 960px; table-layout: auto; }
+.board-main .skills-table.server-table td,
+.board-main .skills-table.server-table th { overflow-wrap: normal; word-break: keep-all; }
+.board-main .skills-table.server-table .path-wrap { overflow-wrap: anywhere; word-break: normal; }
+.server-table .server-name,
+.server-table .server-name-text { min-width: 160px; white-space: nowrap; }
+.board-main .skills-table.server-table .tool-col { width: 52px; max-width: 52px; white-space: nowrap; }
+.server-table .tool-label { display: block; max-width: 44px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ws-unconfigured { white-space: nowrap; word-break: keep-all; }
+.server-cards { display: none; }
+.server-card {
+  display: grid;
+  gap: 4px;
+  max-height: 120px;
+  overflow: hidden;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  cursor: pointer;
+  min-width: 0;
+}
+.server-card.quiet { opacity: 0.62; }
+.server-card-top, .server-card-mid, .server-card-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.server-card-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.server-card-group { margin: 8px 0 4px; font-size: 12px; }
+.server-tri { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--muted); }
+@media (max-width: 760px) {
+  .server-table-wrap { display: none; }
+  .server-cards { display: grid; gap: 8px; min-width: 0; }
+}
 .skill-row:focus-visible, .queue-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .shared-entry .tag { white-space: nowrap; }
 .tool-mark sup { font-size: 9px; color: var(--info); margin-left: 1px; }
@@ -1014,6 +1054,19 @@ a.decide-title:hover { color: var(--accent); text-decoration: underline; }
 .plan-table { width: 100%; border-collapse: collapse; background: var(--panel); }
 .plan-table th, .plan-table td { text-align: left; padding: 6px 8px; border-top: 1px solid var(--line); vertical-align: top; font-size: 12px; }
 .plan-table th { color: var(--muted); background: var(--panel-2); }
+.plan-agent-cards { display: none; }
+.plan-agent-card {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+  cursor: pointer;
+}
+.plan-agent-card h4, .plan-agent-card p { margin: 0; overflow-wrap: normal; word-break: keep-all; }
+.plan-card-gates { display: flex; flex-wrap: wrap; gap: 6px 10px; }
 .plan-row { cursor: pointer; }
 .plan-row.selected, .plan-row:hover { background: var(--panel-2); }
 .plan-raw { margin-left: 4px; font: 10px var(--mono); color: var(--muted); }
@@ -1133,7 +1186,14 @@ a.decide-title:hover { color: var(--accent); text-decoration: underline; }
 }
 .subnav[hidden] { display: none; }
 @media (max-width: 760px) {
-  .subnav { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; }
+  .subnav { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x proximity; }
+  .subnav a { scroll-snap-align: center; flex: none; }
+  .subnav.subnav-overflow-end {
+    -webkit-mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 28px), transparent 100%);
+    mask-image: linear-gradient(to right, #000 0, #000 calc(100% - 28px), transparent 100%);
+  }
+  .plan-table-wrap { display: none; }
+  .plan-agent-cards { display: grid; gap: 8px; }
 }
 .config-links a { display: inline-flex; gap: 6px; align-items: center; padding: 7px 10px; color: var(--muted); text-decoration: none; border-radius: 6px; }
 .config-links a:focus-visible { outline: 2px solid var(--accent); }
