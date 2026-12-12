@@ -511,6 +511,7 @@ function evidenceRow(h, run) {
     "details",
     { class: "usage-card" },
     h("summary", { title: idTitle(run.run_id, run.issue_id, run.agent_id, run.runtime_id) }, `${issue} · ${agent} · ${formatWhen(when)}`),
+    h("p", null, `状态 ${publicLabel(run.status, "缺失")} · 失败分类 ${publicLabel(run.failure_class, "缺失")}`),
     h("p", null, `规则 ${ruleId} · 版本 ${publicLabel(run.failure_rule_version || evidence.rule_version, "缺失")}`),
     h("p", null, `字段 ${publicLabel(evidence.source_field, "缺失")}`),
     h("p", null, stripUuid(evidence.condition, "条件缺失")),

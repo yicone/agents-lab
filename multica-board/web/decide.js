@@ -17,7 +17,7 @@ export function isDecideStatus(issue) {
   return status === "in_review" || status === "blocked" || Boolean(issue?.governance_findings?.length);
 }
 
-/** Inbox badge: a stale ACM Lab count stays visible; "?" is only for never-collected data. */
+/** Inbox badge: "?" is only for a first collection. A failed refresh keeps the last count. */
 export function inboxBadgeModel({ acm, total, unavailable, ageLabel, stateName }) {
   const count = Number.isFinite(total) ? total : 0;
   const unknown = {
@@ -27,11 +27,11 @@ export function inboxBadgeModel({ acm, total, unavailable, ageLabel, stateName }
     stale: false,
     title: "ACM Lab 数据未读取或不完整，待批准数量未知",
   };
-  if (unavailable || !acm) return unknown;
+  if (!acm) return unknown;
   const shown = stateName || acm.collect_state;
   const hasPrior = shown !== "never" && acm.collect_state !== "never" && acm.counts && acm.last_success_at;
   if (!hasPrior) return unknown;
-  if (shown !== "ok") {
+  if (unavailable || shown !== "ok") {
     return {
       text: String(count),
       tone: "bad",

@@ -279,4 +279,13 @@ test("server list keeps a wide table and a narrow card for each server", () => {
   const cards = findAll(nodes, (n) => String(n.attrs?.class || "").split(" ").includes("server-card"));
   assert.ok(cards.length > 0);
   assert.ok(cards.some((card) => flatText(card).includes("github")));
+  const dups = cards.filter((card) => flatText(card).includes("acme tools"));
+  const dupText = dups.map((card) => flatText(card));
+  assert.equal(dupText.filter((text) => text.includes("同显示名 1/2")).length, 1);
+  assert.equal(dupText.filter((text) => text.includes("同显示名 2/2")).length, 1);
+  const titles = dups.map((card) => card.children[0].children[0].attrs.title);
+  assert.equal(titles.filter((title) => title.includes("同显示名 1/2")).length, 1);
+  assert.equal(titles.filter((title) => title.includes("同显示名 2/2")).length, 1);
+  assert.equal(cards.some((card) => flatText(card).includes("声明了声明了")), false);
+  assert.ok(cards.some((card) => flatText(card).includes("声明了 · 可达")));
 });

@@ -231,6 +231,9 @@ test("evidence body uses issue, agent and time, and keeps the run UUID on the ti
   };
   for (const node of nodes) walk(node);
   assert.equal(summaries.length, 1);
+  const quota = report.runs.find((item) => item.failure_class === "quota");
+  assert.match(page, new RegExp(`状态 ${quota.status}`));
+  assert.match(page, new RegExp(`失败分类 ${quota.failure_class}`));
 });
 
 test("the running subnav points at the read-only page", () => {

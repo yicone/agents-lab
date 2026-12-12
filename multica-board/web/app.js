@@ -1054,6 +1054,8 @@ function renderChrome() {
   const inbox = inboxBadgeModel({
     acm,
     total,
+    // A fetch error after a successful snapshot is a failed refresh. The model
+    // keeps that count; "?" is only when ACM Lab has never been collected.
     unavailable: !state.meta || Boolean(state.fetchError),
     stateName: acm ? wsState(acm) : "",
     ageLabel: acm?.last_success_at ? ago(acm.last_success_at) : "",

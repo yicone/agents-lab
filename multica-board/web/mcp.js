@@ -685,12 +685,15 @@ function compactTri(h, item) {
   const state = mcpTriState(item);
   const lines = triLines(state);
   const title = [...lines.map(([name, value]) => `${name}：${value}`), state.detail || ""].filter(Boolean).join("\n");
-  return h("span", { class: "server-tri", title }, lines.map(([name, value]) => `${name}${value}`).join(" · "));
+  const text = lines.map(([name, value]) => (value === name || value.includes(name) ? value : `${name} ${value}`)).join(" · ");
+  return h("span", { class: "server-tri", title }, text);
 }
 
 function serverCard(ctx, tools, item, payload) {
   const { h } = ctx;
   const ws = workspacePlain(item, payload);
+  const dup = item.display_dup;
+  const dupLabel = dup ? `同显示名 ${dup.index}/${dup.total}` : "";
   const open = (event) => {
     if (event.type === "keydown" && event.key !== "Enter" && event.key !== " ") return;
     if (event.type === "keydown") event.preventDefault();
@@ -703,7 +706,8 @@ function serverCard(ctx, tools, item, payload) {
     onkeydown: open,
   },
     h("div", { class: "server-card-top" },
-      h("span", { class: "mono server-card-name", title: item.display_name }, item.display_name),
+      h("span", { class: "mono server-card-name", title: dupLabel ? `${item.display_name}（${dupLabel}）` : item.display_name }, item.display_name),
+      dupLabel ? h("span", { class: "muted server-card-dup", title: "显示名相同，原名不同（空白、长度或脱敏后相同）" }, dupLabel) : null,
       consistencyTag(h, item)),
     h("div", { class: "server-card-mid" },
       compactTri(h, item),
