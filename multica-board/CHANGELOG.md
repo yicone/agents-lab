@@ -64,7 +64,7 @@
 
 ### 修复
 
-- 本地候选（未合并、未部署）：运行指标页的 workspace、agent、runtime、issue 筛选显示名称；没有名称时显示短 ID，完整 ID 只在悬停提示里。（ACM-1145；获批开 PR 后补链接）
+- 本地候选（未合并、未部署）：运行指标页的 workspace、agent、runtime、issue 筛选显示名称；没有名称时显示短 ID，完整 ID 只在悬停提示里。（[PR #210](https://github.com/yicone/agents-lab/pull/210)；ACM-1145）
 
 - 本地候选（未合并、未部署）：`/api/changes` 取游标边界时把 `MIN(seq), MAX(seq)` 拆成两条单聚合查询，避免同列组合在大表上退化为整段索引扫描并长时间占住全局锁拖慢其他读接口；返回值不变。（ACM-1044；无 PR；来源 ACM-1042）
 
