@@ -11,7 +11,7 @@ from .domains.common import SLUG
 from .gitio import GitError, GitReader, LocalWriter
 from .multica_cli import ApprovalCliRunner
 from .plan import (_REPO, _sha, _tree, _live, _safe_files, _private_dir, _write,
-                   _artifact_read, _verify_gate_artifacts)
+                   _artifact_read, _verify_gate_artifacts, first_ingest)
 from .roots import BOX_ROOTS, BOX_STATE_DIR, BOX_HOST, fixture_roots
 from .safe_io import UnsafeIO, read_file, open_directory
 from .transaction import (Concurrent, locked, relative, mkdirs, write_file, recover,
@@ -76,7 +76,7 @@ def pairs_for(plan, reader, live):
     return pairs
 
 
-def gate_check(plan, state, pairs):
+def gate_check(plan, state, pairs, approval=None):
     before, after = {}, {}
     for item, old, new in pairs:
         name = item['target_id'].split(':', 1)[1]
@@ -85,13 +85,20 @@ def gate_check(plan, state, pairs):
     work = state / 'plans' / plan['plan_id']
     record = _verify_gate_artifacts(work, before, after)
     timestamp(record.get('time'))
+    data = _artifact_read(work, 'last-gate.json', 1024 * 1024)
+    # Bind the validated record and the exact bytes returned to one observation.
+    if parse_json(data) != record:
+        raise Refused('gate_mismatch')
+    acknowledged = first_ingest(plan)
+    if acknowledged and (approval or {}).get('ack_gate') != _sha(data):
+        raise Refused('gate_mismatch')
     if (record.get('schema') != 'skill-governance-last-gate/v1'
             or record.get('state') not in ('recorded', 'fallback')
             or plan['gate'].get('gate_record') != 'plans/' + plan['plan_id'] + '/last-gate.json'
-            or record.get('source') != 'skill_guard' or record.get('result') != 'pass'
-            or sorted(set(record.get('signals', []))) != plan['gate'].get('signals', [])):
+            or record.get('source') != 'skill_guard' or record.get('result') != ('block' if acknowledged else 'pass')
+            or record.get('signals', []) != plan['gate'].get('signals', [])):
         raise Refused('gate_mismatch')
-    return _artifact_read(work, 'last-gate.json', 1024 * 1024)
+    return data
 
 
 def state_check(state, live, repo):
@@ -223,14 +230,17 @@ def apply_writeback(plan, reader, live, state, cli, *, issue, comment_id, action
             ensure_unlocked(state, plan)
             entry['approval'] = verify(reader, cli, state, issue=issue, comment_id=comment_id,
                 action=action, digest=digest, base=base, box=box, created_at=plan['created_at'],
-                expires_at=plan['expires_at'], now=now)
+                expires_at=plan['expires_at'], now=now, plan=plan)
             try:
                 pairs = pairs_for(plan, reader, live)
             except (Concurrent, UnsafeIO):
                 entry.update(result='conflict', reason='optimistic_lock')
                 code = 5
             else:
-                gate = gate_check(plan, state, pairs)
+                gate = gate_check(plan, state, pairs, entry['approval'])
+                entry.update(first_ingest=first_ingest(plan),
+                             ack_gate=entry['approval'].get('ack_gate'),
+                             signals=plan['gate'].get('signals', []))
                 if plan['direction'] == 'git-to-box':
                     check_filesystem(live, state, paths=[i['target_id'].split(':', 1)[1] + '/' + f['path']
                                      for i, _, _ in pairs for f in i['files']])

@@ -20,7 +20,7 @@ from .domains.common import SLUG, UUID, directory_names
 from .gitio import GitError, GitReader
 from .hashing import tree_sha256
 from .policy import MAX_TREE_ENTRIES, Policy
-from .roots import BOX_ROOTS, BOX_STATE_DIR, fixture_roots
+from .roots import BOX_ROOTS, BOX_STATE_DIR, BOX_HOST, fixture_roots
 from .safe_io import UnsafeIO, entries, open_directory, read_at, read_file, _signature
 from .secrets_scan import contains_secret
 from .snapshot import MAX_SNAPSHOT_BYTES, validate_snapshot
@@ -55,6 +55,44 @@ def expired(plan, now=None):
 
 def _sha(data):
     return None if data is None else hashlib.sha256(data).hexdigest()
+
+
+def first_ingest(plan):
+    """Narrow eligibility; byte/secret and record checks still run before writes."""
+    return (plan['direction'] == 'box-to-git'
+            and plan['action'] == 'apply-workflows-to-git'
+            and plan.get('flags', {}).get('allow_create') is True
+            and plan['gate']['state'] == 'block'
+            and bool(plan['items'])
+            and all(item['op'] == 'create' and item['expected_git_sha256'] is None
+                    and all(f['op'] == 'create' for f in item['files'])
+                    for item in plan['items']))
+
+
+def gate_ack(plan, state):
+    """Hash exact private record bytes; missing/failed/foreign gates never qualify."""
+    if not first_ingest(plan):
+        raise UnsafeIO('gate_blocked')
+    expected = 'plans/' + plan['plan_id'] + '/last-gate.json'
+    if plan['gate'].get('gate_record') != expected:
+        raise UnsafeIO('gate_mismatch')
+    data = _artifact_read(Path(state) / 'plans' / plan['plan_id'], 'last-gate.json', 1024 * 1024)
+    record = parse_json(data)
+    timestamp(record.get('time'))
+    if (record.get('schema') != 'skill-governance-last-gate/v1'
+            or record.get('state') not in ('recorded', 'fallback')
+            or record.get('source') != 'skill_guard' or record.get('result') != 'block'
+            or record.get('signals') != plan['gate'].get('signals')):
+        raise UnsafeIO('gate_mismatch')
+    return _sha(data)
+
+
+def approval_template(plan, state, box):
+    line = (f"BOXSYNC-APPROVE v1 action={plan['action']} plan={plan['plan_sha256']} "
+            f"base={plan['base']['git_commit']} box={box} expires={plan['expires_at']}")
+    if first_ingest(plan):
+        line += ' ack_gate=' + gate_ack(plan, state)
+    return line
 
 
 def _tree(files):
@@ -504,6 +542,8 @@ def command(args, parser):
                               snapshot_bytes=raw.data)
         print(json.dumps(plan, ensure_ascii=False, sort_keys=True) if args.format == "json"
               else plan["plan_id"] + " " + plan["plan_sha256"] + " gate=" + plan["gate"]["state"])
+        if first_ingest(plan):
+            print(approval_template(plan, args.state_dir, BOX_HOST), file=sys.stderr)
         if plan["gate"]["state"] in ("block", "error"):
             return 4
         return 10 if plan["items"] else 0

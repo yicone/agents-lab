@@ -156,6 +156,7 @@
                 "comment_id": {"$ref": "#/$defs/uuid"},
                 "author_id": {"$ref": "#/$defs/uuid"},
                 "comment_created_at": {"$ref": "#/$defs/timestamp"},
+                "ack_gate": {"$ref": "#/$defs/sha256"},
                 "signature_fingerprint": {"type": ["string", "null"], "pattern": "^SHA256:[A-Za-z0-9+/]{43}$"}
               },
               "allOf": [
@@ -168,6 +169,9 @@
             }
           ]
         },
+        "ack_gate": {"$ref": "#/$defs/sha256OrNull"},
+        "first_ingest": {"type": "boolean"},
+        "signals": {"type": "array", "maxItems": 50, "items": {"type": "string", "maxLength": 64}},
         "actor": {
           "type": "object",
           "additionalProperties": false,
