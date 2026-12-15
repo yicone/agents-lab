@@ -256,16 +256,16 @@ class FirstIngestTests(ApplyFixture):
         self.assertEqual(err.getvalue().strip(), approval_template(plan, self.state, BOX_HOST))
         self.assertTrue(err.getvalue().strip().endswith('ack_gate=' + gate_ack(plan, self.state)))
 
-    def test_plan_schema_unchanged_except_optional_audit_metadata(self):
+    def test_plan_schema_unchanged_and_audit_extension_stays_strict(self):
         from support import REPO
+        from boxsync.audit import SCHEMA
         from boxsync.validation import load_schema
         baseline = json.loads(self.git('show',
             'origin/main:box-config-sync/schemas/box-config-writeback-plan.schema.json', repo=REPO).stdout)
-        current = load_schema('writeback-plan')
-        old_audit = baseline['$defs'].pop('audit')
-        new_audit = current['$defs'].pop('audit')
-        self.assertEqual(baseline, current)
+        self.assertEqual(baseline, load_schema('writeback-plan'))
+        # Only explicit audit metadata is added; all original validation remains.
+        extended = copy.deepcopy(SCHEMA)
         for key in ('ack_gate', 'first_ingest', 'signals'):
-            new_audit['properties'].pop(key)
-        new_audit['properties']['approval']['oneOf'][1]['properties'].pop('ack_gate')
-        self.assertEqual(old_audit, new_audit)
+            extended['$defs']['audit']['properties'].pop(key)
+        extended['$defs']['audit']['properties']['approval']['oneOf'][1]['properties'].pop('ack_gate')
+        self.assertEqual(baseline, extended)
