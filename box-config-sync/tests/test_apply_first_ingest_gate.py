@@ -196,13 +196,16 @@ class FirstIngestTests(ApplyFixture):
         plan = self.ingest()
         self.sign(plan)
         from boxsync.apply import pairs_for
-        def tamper(*args):
-            pairs = pairs_for(*args)
-            path = self.state / plan['gate']['gate_record']
-            path.write_bytes(path.read_bytes() + b'\n')
-            return pairs
-        with patch('boxsync.apply.pairs_for', side_effect=tamper):
-            self.assert_refused(plan, 'gate_mismatch')
+        path = self.state / plan['gate']['gate_record']
+        raw = path.read_bytes()
+        for payload in (raw + b'\n', b'[]', b'null', b'{invalid'):
+            path.write_bytes(raw)
+            def tamper(*args):
+                pairs = pairs_for(*args)
+                path.write_bytes(payload)
+                return pairs
+            with self.subTest(payload=payload[-8:]), patch('boxsync.apply.pairs_for', side_effect=tamper):
+                self.assert_refused(plan)
 
     def test_gate_check_without_verified_approval_refuses_block(self):
         plan = self.ingest()

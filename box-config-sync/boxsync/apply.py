@@ -84,6 +84,8 @@ def gate_check(plan, state, pairs, approval=None):
         after.update({name + '/' + p: b for p, b in (new or {}).items()})
     work = state / 'plans' / plan['plan_id']
     record = _verify_gate_artifacts(work, before, after)
+    if not isinstance(record, dict):
+        raise Refused('gate_mismatch')
     timestamp(record.get('time'))
     data = _artifact_read(work, 'last-gate.json', 1024 * 1024)
     # Bind the validated record and the exact bytes returned to one observation.
