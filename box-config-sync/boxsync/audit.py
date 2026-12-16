@@ -10,7 +10,18 @@ from .safe_io import UnsafeIO, open_directory, read_at
 from .secrets_scan import contains_secret
 from .validation import load_schema, parse_json, validate
 
+# The approved plan document stays immutable. Audit-only optional metadata is
+# validated here for both append and readback, including legacy audit records.
 SCHEMA = load_schema('writeback-plan')
+SCHEMA['$defs']['audit']['properties'].update({
+    'ack_gate': {'$ref': '#/$defs/sha256OrNull'},
+    'first_ingest': {'type': 'boolean'},
+    'signals': {'type': 'array', 'maxItems': 50,
+                'items': {'type': 'string', 'maxLength': 64}},
+})
+SCHEMA['$defs']['audit']['properties']['approval']['oneOf'][1]['properties'].update({
+    'ack_gate': {'$ref': '#/$defs/sha256'},
+})
 
 
 def record(plan, issue, *, action=None, now=None):

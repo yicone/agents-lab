@@ -8,7 +8,8 @@ from datetime import datetime, timezone
 
 from .domains.common import UUID
 from .multica_cli import CliError
-from .plan import expired, validate_plan
+from .plan import expired, validate_plan, first_ingest, gate_ack
+from .safe_io import UnsafeIO
 from .validation import parse_json, timestamp
 
 
@@ -30,6 +31,11 @@ def check_plan(plan, state, *, action, digest, base, allow_delete=False, now=Non
         raise Refused('plan_expired')
     if (state / 'consumed' / digest).exists():
         raise Refused('plan_consumed')
+    if plan['gate']['state'] not in ('pass', 'fallback'):
+        try:
+            gate_ack(plan, state)
+        except (UnsafeIO, OSError, ValueError, TypeError, AttributeError):
+            raise Refused('gate_blocked') from None
     for item in plan['items']:
         box = action == 'apply-workflows-to-box'
         if (item['writer'] != ('boxsync_fs' if box else 'git_local_commit')
@@ -38,12 +44,10 @@ def check_plan(plan, state, *, action, digest, base, allow_delete=False, now=Non
             raise Refused('plan_mismatch')
         if (item['op'] == 'delete' or any(f['op'] == 'delete' for f in item['files'])) and not allow_delete:
             raise Refused('delete_not_allowed')
-    if plan['gate']['state'] not in ('pass', 'fallback'):
-        raise Refused('gate_blocked')
 
 
 def verify(reader, cli, state, *, issue, comment_id, action, digest, base, box,
-           created_at, expires_at, now=None, rollback=False):
+           created_at, expires_at, now=None, rollback=False, plan=None):
     now = now or datetime.now(timezone.utc)
     if not re.fullmatch(r'ACM-[1-9][0-9]*', issue) or not UUID.fullmatch(comment_id):
         raise Refused('comment_not_found')
@@ -84,8 +88,15 @@ def verify(reader, cli, state, *, issue, comment_id, action, digest, base, box,
         lines = [line for line in comment['content'].splitlines() if 'BOXSYNC-APPROVE' in line]
         pattern = (r'BOXSYNC-APPROVE v1 action=([^ ]+) ' + ('audit' if rollback else 'plan')
                    + r'=([^ ]+) base=([^ ]+) box=([^ ]+) expires=([^ ]+)')
+        ack = gate_ack(plan, state) if plan is not None and first_ingest(plan) else None
+        if ack is not None:
+            if len(lines) == 1 and ' ack_gate=' not in lines[0]:
+                raise Refused('gate_ack_required')
+            pattern += r' ack_gate=([0-9a-f]{64})'
         match = re.fullmatch(pattern, lines[0]) if len(lines) == 1 else None
         if not match or match.groups()[:4] != (action, digest, base, box):
+            raise Refused('line_mismatch')
+        if ack is not None and match[6] != ack:
             raise Refused('line_mismatch')
         expiry = timestamp(match[5])
         if now >= expiry or not rollback and expiry > timestamp(expires_at):
@@ -97,10 +108,13 @@ def verify(reader, cli, state, *, issue, comment_id, action, digest, base, box,
             raise Refused('comment_edited')
         if (state / 'consumed' / ('approval-' + comment_id)).exists():
             raise Refused('approval_consumed')
-        return {'method': 'multica_comment', 'issue': issue, 'comment_id': comment_id,
+        result = {'method': 'multica_comment', 'issue': issue, 'comment_id': comment_id,
                 'author_id': comment['author_id'], 'comment_created_at': comment['created_at'],
                 'signature_fingerprint': None}
+        if ack is not None:
+            result['ack_gate'] = ack
+        return result
     except Refused:
         raise
-    except (ValueError, TypeError, KeyError, AttributeError, CliError):
+    except (ValueError, TypeError, KeyError, AttributeError, CliError, UnsafeIO, OSError):
         raise Refused('approval_unavailable') from None
