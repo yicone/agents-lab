@@ -1,14 +1,14 @@
-"""L1 external approval anchor. Never accepts a local policy or a Bot relay.
-
-L2 is a reserved fail-closed switch: enabling it refuses until signature
-verification is implemented and separately approved.
-"""
+"""Offline SSH approval, pinned to origin/main."""
 import re
+import subprocess
+import tempfile
+from pathlib import Path
 from datetime import datetime, timezone
 
-from .domains.common import UUID
-from .multica_cli import CliError
-from .plan import expired, validate_plan, first_ingest, gate_ack
+from .gitio import GitReader
+from .safe_io import read_file
+from .plan import _sha
+from .plan import expired, validate_plan, gate_ack
 from .safe_io import UnsafeIO
 from .validation import parse_json, timestamp
 
@@ -46,75 +46,51 @@ def check_plan(plan, state, *, action, digest, base, allow_delete=False, now=Non
             raise Refused('delete_not_allowed')
 
 
-def verify(reader, cli, state, *, issue, comment_id, action, digest, base, box,
-           created_at, expires_at, now=None, rollback=False, plan=None):
+def verify(reader, state, *, signature, payload, action, digest, base, box,
+           created_at, expires_at, now=None, rollback=False):
     now = now or datetime.now(timezone.utc)
-    if not re.fullmatch(r'ACM-[1-9][0-9]*', issue) or not UUID.fullmatch(comment_id):
-        raise Refused('comment_not_found')
+    if signature is None or payload is None:
+        raise Refused('signature_required')
     try:
-        policy = parse_json(reader.file('box-config-sync/approvers.json'))
-        members, denied = policy['members'], policy['denied_members']
-        if (policy['schema'] != 'boxsync-approvers/v1' or not members
-                or not all(isinstance(v, str) and UUID.fullmatch(v) for v in members + denied)
-                or set(members) & set(denied) or type(policy['require_signature']) is not bool):
+        policy = parse_json(GitReader(reader.repo, 'origin/main').file('box-config-sync/approvers.json'))
+        signers = policy['ssh_allowed_signers']
+        if (policy['schema'] != 'boxsync-approvers/v1' or not isinstance(signers, list)
+                or not signers or not all(isinstance(s, str) and len(s.split()) >= 3 and '\n' not in s and '\r' not in s for s in signers)):
             raise Refused('approvers_invalid')
-        if policy['require_signature']:
-            raise Refused('signature_required')
-        record = cli.run(('issue', 'get', issue))
-        issue_id = record['id']
-        if not UUID.fullmatch(issue_id) or record.get('identifier') != issue:
-            raise Refused('comment_not_found')
-        comments = cli.run(('issue', 'comment', 'list', issue_id, '--thread', comment_id))
-        if not isinstance(comments, list):
-            raise Refused('comment_not_found')
-        matches = [c for c in comments if c.get('id') == comment_id]
-        if len(matches) != 1:
-            raise Refused('comment_not_found')
-        comment = matches[0]
-        if comment.get('issue_id', issue_id) != issue_id:
-            raise Refused('comment_not_found')
-        if comment.get('author_id') in denied:
-            raise Refused('author_denied')
-        if comment.get('author_type') != 'member' or comment.get('author_id') not in members:
-            raise Refused('author_not_approver')
-        identity = cli.run(('auth', 'status'))
-        # Only stable server user IDs count. Missing/ambiguous identity refuses.
-        ids = [identity.get('user_id'), identity.get('user', {}).get('id')]
-        ids = [v for v in ids if v is not None]
-        if not ids or len(set(ids)) != 1 or not UUID.fullmatch(ids[0]):
-            raise Refused('identity_unknown')
-        if ids[0] in members:
-            raise Refused('approver_credential_on_box')
-        lines = [line for line in comment['content'].splitlines() if 'BOXSYNC-APPROVE' in line]
         pattern = (r'BOXSYNC-APPROVE v1 action=([^ ]+) ' + ('audit' if rollback else 'plan')
-                   + r'=([^ ]+) base=([^ ]+) box=([^ ]+) expires=([^ ]+)')
-        ack = gate_ack(plan, state) if plan is not None and first_ingest(plan) else None
-        if ack is not None:
-            if len(lines) == 1 and ' ack_gate=' not in lines[0]:
-                raise Refused('gate_ack_required')
-            pattern += r' ack_gate=([0-9a-f]{64})'
-        match = re.fullmatch(pattern, lines[0]) if len(lines) == 1 else None
+                   + r'=([^ ]+) base=([^ ]+) box=([^ ]+) expires=([^ \r\n]+)')
+        match = re.fullmatch(pattern, payload)
         if not match or match.groups()[:4] != (action, digest, base, box):
-            raise Refused('line_mismatch')
-        if ack is not None and match[6] != ack:
-            raise Refused('line_mismatch')
+            raise Refused('approval_payload_mismatch')
         expiry = timestamp(match[5])
-        if now >= expiry or not rollback and expiry > timestamp(expires_at):
-            raise Refused('comment_out_of_window')
-        upper = min(expiry, now) if rollback else min(timestamp(expires_at), expiry, now)
-        if not timestamp(created_at) <= timestamp(comment['created_at']) <= upper:
-            raise Refused('comment_out_of_window')
-        if type(comment.get('revision')) is not int or comment['revision'] != 1:
-            raise Refused('comment_edited')
-        if (state / 'consumed' / ('approval-' + comment_id)).exists():
+        if (expiry <= now or expiry <= timestamp(created_at)
+                or not rollback and expiry > timestamp(expires_at)):
+            raise Refused('approval_expired')
+        signature = Path(signature)
+        raw = read_file(signature.parent, signature.name, max_bytes=65536)
+        if raw.state != 'observed':
+            raise Refused('sig_invalid')
+        sig_digest = _sha(raw.data)
+        if (state / 'consumed' / ('approval-' + sig_digest)).exists():
             raise Refused('approval_consumed')
-        result = {'method': 'multica_comment', 'issue': issue, 'comment_id': comment_id,
-                'author_id': comment['author_id'], 'comment_created_at': comment['created_at'],
-                'signature_fingerprint': None}
-        if ack is not None:
-            result['ack_gate'] = ack
-        return result
+        # Copy exact verified bytes into private scratch; never reopen caller paths.
+        with tempfile.TemporaryDirectory(prefix='boxsync-verify-') as tmp:
+            tmp = Path(tmp)
+            (tmp / 'allowed').write_text('\n'.join(signers) + '\n')
+            (tmp / 'signature').write_bytes(raw.data)
+            for signer in signers:
+                identity = signer.split()[0]
+                result = subprocess.run(['/usr/bin/ssh-keygen', '-Y', 'verify', '-f', str(tmp / 'allowed'),
+                    '-I', identity, '-n', 'boxsync-approve', '-s', str(tmp / 'signature')],
+                    input=payload.encode(), capture_output=True, timeout=15)
+                if result.returncode == 0:
+                    fingerprint = re.search(rb'SHA256:[A-Za-z0-9+/]{43}', result.stdout + result.stderr)
+                    if fingerprint is None:
+                        raise Refused('sig_invalid')
+                    return {'method': 'ssh_signature', 'signature_fingerprint': fingerprint[0].decode(),
+                            'signature_sha256': sig_digest}
+        raise Refused('sig_invalid')
     except Refused:
         raise
-    except (ValueError, TypeError, KeyError, AttributeError, CliError, UnsafeIO, OSError):
+    except (ValueError, TypeError, KeyError, AttributeError, UnsafeIO, OSError, subprocess.SubprocessError):
         raise Refused('approval_unavailable') from None

@@ -15,8 +15,8 @@ from boxsync.transaction import check_filesystem
 
 class ReworkTests(ApplyFixture):
     def rollback(self, entry, *, now, comment=OTHER):
-        return rollback(entry['audit_id'], self.reader, self.live, self.state, self.cli,
-                        issue='ACM-931', comment_id=comment, action='rollback', base=self.base,
+        return rollback(entry['audit_id'], self.reader, self.live, self.state,
+                        issue='ACM-931', approval_sig=self.signature, approval_payload=self.payload, action='rollback', base=self.base,
                         box='fixture', now=now)
 
     def test_fresh_approval_after_25_hours_restores_expired_plan(self):
@@ -27,21 +27,18 @@ class ReworkTests(ApplyFixture):
         late = self.now + timedelta(hours=25)
         self.now = late
         data = self.approval(plan, comment_id=OTHER, rollback_id=entry['audit_id'])
-        # First reject a fresh comment bound to the wrong audit.
-        wrong = json.loads(canonical(data))
-        wrong['comments'][0]['content'] = wrong['comments'][0]['content'].replace(entry['audit_id'], COMMENT)
-        self.data.write_bytes(canonical(wrong))
+        self.payload = data.replace(entry['audit_id'], COMMENT)
+        self.sign_payload()
         self.assertEqual(self.rollback(entry, now=late + timedelta(seconds=3))[0], 4)
-        # The new approval still has its own mandatory expiry, independent of age.
-        expired = json.loads(canonical(data))
-        expired['comments'][0]['content'] = expired['comments'][0]['content'].split('expires=')[0] + 'expires=' + late.isoformat()
-        self.data.write_bytes(canonical(expired))
+        self.payload = data.split('expires=')[0] + 'expires=' + late.isoformat()
+        self.sign_payload()
         self.assertEqual(self.rollback(entry, now=late + timedelta(seconds=3))[0], 4)
-        self.data.write_bytes(canonical(data))
+        self.payload = data
+        self.sign_payload()
         code, restored = self.rollback(entry, now=late + timedelta(seconds=3))
         self.assertEqual(code, 0, restored)
         self.assertEqual(restored['rollback_of'], entry['audit_id'])
-        self.assertEqual(restored['approval']['comment_id'], OTHER)
+        self.assertEqual(restored['approval']['method'], 'ssh_signature')
         self.assertEqual(_live(self.live / 'example'), self.before)
         self.assertEqual(self.rollback(entry, now=late + timedelta(seconds=4))[0], 4)
 
@@ -142,9 +139,9 @@ class ReworkTests(ApplyFixture):
         out = io.StringIO()
         with patch.dict(os.environ, self.env()), contextlib.redirect_stdout(out):
             code = main(['rollback', '--audit-id', entry['audit_id'], '--approve', 'ACM-931',
-                         '--approval-comment', OTHER, '--action', 'rollback', '--base-sha', self.base,
+                         '--approval-sig', str(self.signature), '--approval-payload', self.payload, '--action', 'rollback', '--base-sha', self.base,
                          '--box-id', 'fixture', '--repo', str(self.repo), '--state-dir', str(self.state),
-                         '--fixture-home', str(self.root / 'home'), '--cli-binary', str(self.binary)])
+                         '--fixture-home', str(self.root / 'home')])
         self.assertEqual(code, 0, out.getvalue())
         self.assertEqual(_live(self.live / 'example'), self.before)
 

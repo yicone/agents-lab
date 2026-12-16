@@ -32,10 +32,7 @@ class FirstIngestTests(ApplyFixture):
         return self.plan('box-to-git', allow_create=True)
 
     def sign(self, plan, ack=None):
-        data = self.approval(plan)
-        data['comments'][0]['content'] += ' ack_gate=' + (ack or gate_ack(plan, self.state))
-        self.data.write_bytes(canonical(data))
-        return data
+        self.ack = ack or gate_ack(plan, self.state)
 
     def assert_refused(self, plan, reason=None):
         live = _live(self.live / 'example')
@@ -65,11 +62,11 @@ class FirstIngestTests(ApplyFixture):
             code, entry = self.cli_apply(plan)
         self.assertEqual(code, 0, entry)
         self.assertEqual(entry['ack_gate'], ack)
-        self.assertEqual(entry['approval']['ack_gate'], ack)
+        self.assertIsNone(entry['approval'])
         self.assertTrue(entry['first_ingest'])
         self.assertEqual(entry['signals'], plan['gate']['signals'])
         saved = json.loads((self.state / 'audit.jsonl').read_text().splitlines()[-1])
-        self.assertEqual(saved, entry)
+        self.assertEqual(saved, {k:v for k,v in entry.items() if k != 'reason_code'})
         self.assertEqual((self.state / 'last-gate.json').read_bytes(), gate)
         work = self.state / 'worktrees' / plan['plan_id']
         self.assertEqual(_live(work / 'grok-workflows/skills-user/example'), self.before)
@@ -81,32 +78,20 @@ class FirstIngestTests(ApplyFixture):
         self.approval(plan)
         self.assert_refused(plan, 'gate_ack_required')
         self.sign(plan, '0' * 64)
-        self.assert_refused(plan, 'line_mismatch')
+        self.assert_refused(plan, 'gate_ack_mismatch')
 
     def test_malformed_duplicate_and_wrong_binding_ack_refused(self):
         plan = self.ingest()
-        for kind in ('uppercase', 'short', 'duplicate', 'binding'):
-            data = self.sign(plan)
-            line = data['comments'][0]['content']
-            if kind == 'uppercase':
-                line = line.replace(gate_ack(plan, self.state), gate_ack(plan, self.state).upper())
-            elif kind == 'short':
-                line = line[:-1]
-            elif kind == 'duplicate':
-                line += ' ack_gate=' + gate_ack(plan, self.state)
-            else:
-                line = line.replace('box=fixture', 'box=other')
-            data['comments'][0]['content'] = line
-            self.data.write_bytes(canonical(data))
-            with self.subTest(kind=kind):
-                self.assert_refused(plan, 'line_mismatch')
+        for ack in (gate_ack(plan, self.state).upper(), '0', '0' * 64):
+            self.ack = ack
+            self.assert_refused(plan, 'gate_ack_mismatch')
 
     def test_record_byte_tampering_after_approval_refused(self):
         plan = self.ingest()
         self.sign(plan)
         path = self.state / plan['gate']['gate_record']
         path.write_bytes(path.read_bytes() + b'\n')
-        self.assert_refused(plan, 'line_mismatch')
+        self.assert_refused(plan, 'gate_ack_mismatch')
 
     def test_signals_tampering_in_record_or_plan_refused(self):
         plan = self.ingest()
@@ -227,11 +212,6 @@ class FirstIngestTests(ApplyFixture):
             from boxsync.approval import check_plan, verify
             check_plan(changed, self.state, action=changed['action'], digest=changed['plan_sha256'],
                        base=self.base, now=self.now)
-            result = verify(self.reader, self.cli, self.state, issue='ACM-931', comment_id=COMMENT,
-                            action=changed['action'], digest=changed['plan_sha256'], base=self.base,
-                            box='fixture', created_at=changed['created_at'], expires_at=changed['expires_at'],
-                            now=self.now + timedelta(seconds=2), plan=changed)
-            self.assertNotIn('ack_gate', result)
         self.approval(plan)
         with patch.dict(os.environ, self.env()):
             code, entry = self.apply(plan)
@@ -257,18 +237,22 @@ class FirstIngestTests(ApplyFixture):
         self.assertEqual(plan['gate']['state'], 'block')
         from boxsync.roots import BOX_HOST
         self.assertEqual(err.getvalue().strip(), approval_template(plan, self.state, BOX_HOST))
-        self.assertTrue(err.getvalue().strip().endswith('ack_gate=' + gate_ack(plan, self.state)))
+        self.assertTrue(err.getvalue().strip().endswith('--ack-gate ' + gate_ack(plan, self.state)))
 
-    def test_plan_schema_unchanged_and_audit_extension_stays_strict(self):
-        from support import REPO
+    def test_audit_schema_matches_published_schema(self):
         from boxsync.audit import SCHEMA
         from boxsync.validation import load_schema
-        baseline = json.loads(self.git('show',
-            'origin/main:box-config-sync/schemas/box-config-writeback-plan.schema.json', repo=REPO).stdout)
-        self.assertEqual(baseline, load_schema('writeback-plan'))
-        # Only explicit audit metadata is added; all original validation remains.
-        extended = copy.deepcopy(SCHEMA)
-        for key in ('ack_gate', 'first_ingest', 'signals'):
-            extended['$defs']['audit']['properties'].pop(key)
-        extended['$defs']['audit']['properties']['approval']['oneOf'][1]['properties'].pop('ack_gate')
-        self.assertEqual(baseline, extended)
+        self.assertEqual(SCHEMA, load_schema('writeback-plan'))
+
+    def test_box_to_git_skips_box_mount_preflight_and_multica(self):
+        plan = self.plan('box-to-git')
+        self.signature = None
+        self.payload = None
+        real = subprocess.run
+        def guarded(argv, **kwargs):
+            self.assertFalse('multica' in str(argv[0]))
+            return real(argv, **kwargs)
+        with patch('boxsync.apply.check_filesystem', side_effect=AssertionError('Box mount checked')), patch('subprocess.run', side_effect=guarded):
+            code, entry = self.apply(plan)
+        self.assertEqual(code, 0, entry)
+        self.assertIsNone(entry['approval'])

@@ -47,8 +47,8 @@ class GitApplyTests(ApplyFixture):
         self.assertEqual(reconcile(doc, GitReader(work, entry['commit_sha']).workflows(), now=self.now)['summary'], {'aligned': 1})
         self.approval(plan, comment_id=OTHER, rollback_id=entry['audit_id'])
         with patch.dict(os.environ, env), patch('subprocess.run', side_effect=spy):
-            code, restored = rollback(entry['audit_id'], self.reader, self.live, self.state, self.cli,
-                issue='ACM-931', comment_id=OTHER, action='rollback', base=self.base,
+            code, restored = rollback(entry['audit_id'], self.reader, self.live, self.state,
+                issue='ACM-931', approval_sig=self.signature, approval_payload=self.payload, action='rollback', base=self.base,
                 box='fixture', now=self.now + __import__('datetime').timedelta(seconds=3))
         self.assertEqual(code, 0, restored)
         git = GitReader(self.repo, restored['commit_sha'])

@@ -9,7 +9,6 @@ from . import audit
 from .approval import Refused, check_plan, verify
 from .domains.common import SLUG
 from .gitio import GitError, GitReader, LocalWriter
-from .multica_cli import ApprovalCliRunner
 from .plan import (_REPO, _sha, _tree, _live, _safe_files, _private_dir, _write,
                    _artifact_read, _verify_gate_artifacts, first_ingest)
 from .roots import BOX_ROOTS, BOX_STATE_DIR, BOX_HOST, fixture_roots
@@ -116,10 +115,11 @@ def state_check(state, live, repo):
 
 def consume(state, plan, approval, *, rollback_id=None):
     private_directory(state / 'consumed')
-    # Reserve before any mutation. A failed attempt needs a fresh plan/comment;
+    # Reserve before any mutation. A failed attempt needs a fresh plan/signature;
     # crashes cannot leave a replayable approval after partial target writes.
-    names = [('rollback-' + rollback_id) if rollback_id else plan['plan_sha256'],
-             'approval-' + approval['comment_id']]
+    names = [('rollback-' + rollback_id) if rollback_id else plan['plan_sha256']]
+    if approval:
+        names.append('approval-' + approval['signature_sha256'])
     for name in names:
         private_write(state / 'consumed' / name, b'reserved\n')
 
@@ -213,35 +213,45 @@ def run_files(pairs, root, state, entry, *, hook=None):
         return 8 if concurrent or conflicts else 7 if failed else 6
 
 
-def apply_writeback(plan, reader, live, state, cli, *, issue, comment_id, action,
+def apply_writeback(plan, reader, live, state, *, issue=None, approval_sig=None, approval_payload=None, ack_gate=None, action,
                     digest, base, box=BOX_HOST, allow_delete=False, now=None, hook=None):
     state, live = Path(state).absolute(), Path(live).absolute()
     entry = audit.record(plan, issue, now=now)
     code, pairs, unlock_ids = 4, [], []
     state_check(state, live, reader.repo)
-    check_filesystem(live, state)
+    if plan['direction'] == 'git-to-box':
+        check_filesystem(live, state)
     with locked(state):
         try:
             check_plan(plan, state, action=action, digest=digest, base=base,
                        allow_delete=allow_delete, now=now)
+            if ack_gate is not None and not first_ingest(plan):
+                raise Refused('gate_ack_not_applicable')
             if reader.commit() != base:
                 raise Refused('plan_mismatch')
             LocalWriter(_REPO).tool_guard()
             LocalWriter(reader.repo).tool_guard()
             LocalWriter(reader.repo).clean(base)
             ensure_unlocked(state, plan)
-            entry['approval'] = verify(reader, cli, state, issue=issue, comment_id=comment_id,
-                action=action, digest=digest, base=base, box=box, created_at=plan['created_at'],
-                expires_at=plan['expires_at'], now=now, plan=plan)
+            if plan['direction'] == 'git-to-box':
+                entry['approval'] = verify(reader, state, signature=approval_sig, payload=approval_payload,
+                    action=action, digest=digest, base=base, box=box, created_at=plan['created_at'],
+                    expires_at=plan['expires_at'], now=now)
+            elif first_ingest(plan):
+                if ack_gate is None:
+                    raise Refused('gate_ack_required')
+                from .plan import gate_ack as expected_ack
+                if ack_gate != expected_ack(plan, state):
+                    raise Refused('gate_ack_mismatch')
             try:
                 pairs = pairs_for(plan, reader, live)
             except (Concurrent, UnsafeIO):
                 entry.update(result='conflict', reason='optimistic_lock')
                 code = 5
             else:
-                gate = gate_check(plan, state, pairs, entry['approval'])
+                gate = gate_check(plan, state, pairs, {'ack_gate': ack_gate})
                 entry.update(first_ingest=first_ingest(plan),
-                             ack_gate=entry['approval'].get('ack_gate'),
+                             ack_gate=ack_gate,
                              signals=plan['gate'].get('signals', []))
                 if plan['direction'] == 'git-to-box':
                     check_filesystem(live, state, paths=[i['target_id'].split(':', 1)[1] + '/' + f['path']
@@ -277,9 +287,9 @@ def apply_writeback(plan, reader, live, state, cli, *, issue, comment_id, action
         except Refused as exc:
             entry.update(reason=exc.reason)
             code = 4
-        except (GitError, InvalidDocument, ValueError, TypeError, OSError, UnsafeIO):
+        except (GitError, InvalidDocument, ValueError, TypeError, OSError, UnsafeIO) as exc:
             # If backups/reservation exist but delivery did not finish, locks stay.
-            entry.update(reason='writeback_failed')
+            entry.update(reason=exc.state if isinstance(exc, GitError) else 'writeback_failed')
             code = 7 if entry.get('backup_path') else 4
             if code == 7:
                 entry['result'] = 'rollback_failed'
@@ -322,8 +332,10 @@ def add_parser(subcommands):
             parser.add_argument('--plan-sha256', required=True)
         else:
             parser.add_argument('--audit-id', required=True)
-        parser.add_argument('--approve', required=True)
-        parser.add_argument('--approval-comment', required=True)
+        parser.add_argument('--approve')
+        parser.add_argument('--approval-sig', type=Path, help='Detached SSH signature, namespace boxsync-approve')
+        parser.add_argument('--approval-payload', help='Exact signed BOXSYNC-APPROVE line, without a trailing newline')
+        parser.add_argument('--ack-gate')
         parser.add_argument('--action', required=True)
         parser.add_argument('--base-sha', required=True)
         parser.add_argument('--allow-delete', action='store_true')
@@ -331,20 +343,17 @@ def add_parser(subcommands):
         parser.add_argument('--repo', type=Path, default=_REPO)
         parser.add_argument('--state-dir', type=Path, default=BOX_STATE_DIR)
         parser.add_argument('--fixture-home', type=Path)
-        parser.add_argument('--cli-binary', help='Explicit CLI executable, including test doubles')
-        parser.add_argument('--cli-profile', default='atlas-pm')
 
 
 def command(args, parser):
     try:
-        if not re.fullmatch(r'ACM-[1-9][0-9]*', args.approve):
+        if args.approve is not None and not re.fullmatch(r'ACM-[1-9][0-9]*', args.approve):
             raise Refused('invalid_issue')
         if not re.fullmatch(r'[0-9a-f]{40}', args.base_sha):
             raise Refused('invalid_base')
         if not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]{0,63}', args.box_id):
             raise Refused('invalid_box')
         reader = GitReader(args.repo, args.base_sha)
-        cli = ApprovalCliRunner(binary=args.cli_binary, profile=args.cli_profile)
         roots = fixture_roots(args.fixture_home) if args.fixture_home else BOX_ROOTS
         if args.fixture_home is None:
             import socket
@@ -352,19 +361,23 @@ def command(args, parser):
                 raise Refused('box_identity_mismatch')
         if args.command == 'rollback':
             from .rollback import rollback
-            code, entry = rollback(args.audit_id, reader, roots['workflows'], args.state_dir, cli,
-                issue=args.approve, comment_id=args.approval_comment, action=args.action,
+            code, entry = rollback(args.audit_id, reader, roots['workflows'], args.state_dir,
+                issue=args.approve, approval_sig=args.approval_sig, approval_payload=args.approval_payload, action=args.action,
                 base=args.base_sha, box=args.box_id, allow_delete=args.allow_delete)
         else:
             raw = read_file(args.plan.parent, args.plan.name, max_bytes=4 * 1024 * 1024)
             if raw.state != 'observed':
                 raise Refused('plan_unavailable')
             plan = parse_json(raw.data)
-            code, entry = apply_writeback(plan, reader, roots['workflows'], args.state_dir, cli,
-                issue=args.approve, comment_id=args.approval_comment, action=args.action,
-                digest=args.plan_sha256, base=args.base_sha, box=args.box_id, allow_delete=args.allow_delete)
+            code, entry = apply_writeback(plan, reader, roots['workflows'], args.state_dir,
+                issue=args.approve, approval_sig=args.approval_sig, approval_payload=args.approval_payload, action=args.action,
+                ack_gate=args.ack_gate, digest=args.plan_sha256, base=args.base_sha, box=args.box_id, allow_delete=args.allow_delete)
+        entry['reason_code'] = entry.get('reason')
         print(json.dumps(entry, sort_keys=True))
         return code
-    except (Refused, UnsafeIO, GitError, InvalidDocument, OSError, ValueError, TypeError, KeyError):
-        print(json.dumps({'state': 'refused', 'reason_code': 'writeback_refused'}))
+    except (Refused, UnsafeIO, GitError, InvalidDocument, OSError, ValueError, TypeError, KeyError) as exc:
+        reason = exc.reason if isinstance(exc, Refused) else str(exc) if isinstance(exc, (UnsafeIO, GitError)) else 'writeback_refused'
+        if not re.fullmatch(r'[a-z][a-z0-9_]{0,100}', reason):
+            reason = 'writeback_refused'
+        print(json.dumps({'state': 'refused', 'reason_code': reason}))
         return 4

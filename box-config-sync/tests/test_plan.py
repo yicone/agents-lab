@@ -228,7 +228,12 @@ class PlanTests(unittest.TestCase):
         approved = subprocess.run(["git", "-C", str(REPO), "show",
             "482432f:multica-board/docs/schemas/box-config-writeback-plan.schema.json"],
             check=True, capture_output=True).stdout
-        self.assertEqual(json.loads(approved), load_schema("writeback-plan"))
+        baseline = json.loads(approved)
+        current = load_schema("writeback-plan")
+        # Approval and audit metadata evolved; the immutable plan contract did not.
+        baseline['$defs'].pop('audit')
+        current['$defs'].pop('audit')
+        self.assertEqual(baseline, current)
         plan = self.plan()
         validate_plan(plan)
         try:

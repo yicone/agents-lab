@@ -13,15 +13,6 @@ from .validation import load_schema, parse_json, validate
 # The approved plan document stays immutable. Audit-only optional metadata is
 # validated here for both append and readback, including legacy audit records.
 SCHEMA = load_schema('writeback-plan')
-SCHEMA['$defs']['audit']['properties'].update({
-    'ack_gate': {'$ref': '#/$defs/sha256OrNull'},
-    'first_ingest': {'type': 'boolean'},
-    'signals': {'type': 'array', 'maxItems': 50,
-                'items': {'type': 'string', 'maxLength': 64}},
-})
-SCHEMA['$defs']['audit']['properties']['approval']['oneOf'][1]['properties'].update({
-    'ack_gate': {'$ref': '#/$defs/sha256'},
-})
 
 
 def record(plan, issue, *, action=None, now=None):
@@ -42,8 +33,10 @@ def append(state, value):
     data = canonical(value) + b'\n'
     def strings(value):
         if isinstance(value, dict):
-            for child in value.values():
-                yield from strings(child)
+            for key, child in value.items():
+                # Public SSH fingerprints have a strict schema and are not secrets.
+                if key != 'signature_fingerprint':
+                    yield from strings(child)
         elif isinstance(value, list):
             for child in value:
                 yield from strings(child)
