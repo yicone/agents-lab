@@ -143,28 +143,31 @@
         "base_sha": {"type": ["string", "null"], "pattern": "^[0-9a-f]{40}$"},
         "rollback_of": {"oneOf": [{"$ref": "#/$defs/uuid"}, {"type": "null"}]},
         "approval": {
-          "description": "§6.3 批准凭据核验结果。publish-snapshot（D1 长期批准）与被拒绝在核验之前的记录为 null。",
+          "description": "Offline SSH approval; local Git ingestion and pre-verification refusals use null.",
           "oneOf": [
-            {"type": "null"},
+            {
+              "type": "null"
+            },
             {
               "type": "object",
               "additionalProperties": false,
-              "required": ["method", "issue", "comment_id", "author_id", "comment_created_at", "signature_fingerprint"],
+              "required": [
+                "method",
+                "signature_fingerprint",
+                "signature_sha256"
+              ],
               "properties": {
-                "method": {"enum": ["multica_comment", "multica_comment+ssh_signature"]},
-                "issue": {"type": "string", "pattern": "^ACM-\\d+$"},
-                "comment_id": {"$ref": "#/$defs/uuid"},
-                "author_id": {"$ref": "#/$defs/uuid"},
-                "comment_created_at": {"$ref": "#/$defs/timestamp"},
-                "signature_fingerprint": {"type": ["string", "null"], "pattern": "^SHA256:[A-Za-z0-9+/]{43}$"}
-              },
-              "allOf": [
-                {
-                  "if": {"properties": {"method": {"const": "multica_comment"}}},
-                  "then": {"properties": {"signature_fingerprint": {"type": "null"}}},
-                  "else": {"properties": {"signature_fingerprint": {"type": "string"}}}
+                "method": {
+                  "const": "ssh_signature"
+                },
+                "signature_fingerprint": {
+                  "type": "string",
+                  "pattern": "^SHA256:[A-Za-z0-9+/]{43}$"
+                },
+                "signature_sha256": {
+                  "$ref": "#/$defs/sha256"
                 }
-              ]
+              }
             }
           ]
         },
@@ -201,6 +204,9 @@
         "bundle_path": {"type": ["string", "null"], "maxLength": 300},
         "allowed_findings": {"type": "array", "maxItems": 50, "items": {"type": "string", "pattern": "^[0-9a-f]{12}$"}},
         "result": {"enum": ["applied", "conflict", "concurrent_conflict", "refused", "rolled_back", "rollback_failed"]},
+        "ack_gate": {"$ref": "#/$defs/sha256OrNull"},
+        "first_ingest": {"type": "boolean"},
+        "signals": {"type": "array", "maxItems": 50, "items": {"type": "string", "maxLength": 64}},
         "reason": {"type": ["string", "null"], "maxLength": 200}
       }
     }

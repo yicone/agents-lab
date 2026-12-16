@@ -21,7 +21,7 @@ from .transaction import locked, relative, backup, mark_locked, mkdirs, check_fi
 from .validation import parse_json, InvalidDocument
 
 
-def rollback(audit_id, reader, live, state, cli, *, issue, comment_id, action,
+def rollback(audit_id, reader, live, state, *, issue=None, approval_sig=None, approval_payload=None, action,
              base, box, allow_delete=False, now=None, hook=None):
     state, live = Path(state).absolute(), Path(live).absolute()
     if not UUID.fullmatch(audit_id):
@@ -46,7 +46,7 @@ def rollback(audit_id, reader, live, state, cli, *, issue, comment_id, action,
             ensure_unlocked(state, plan)
             if (state / 'consumed' / ('rollback-' + audit_id)).exists():
                 raise Refused('rollback_consumed')
-            entry['approval'] = verify(reader, cli, state, issue=issue, comment_id=comment_id,
+            entry['approval'] = verify(reader, state, signature=approval_sig, payload=approval_payload,
                 action='rollback', digest=audit_id, base=base, box=box, created_at=original['time'],
                 expires_at=None, now=now, rollback=True)
             alias = relative(original['backup_path'])

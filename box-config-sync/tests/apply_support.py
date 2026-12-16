@@ -1,4 +1,4 @@
-"""Hermetic real-Git/fake-Multica fixture; never contacts a server or Box."""
+"""Hermetic real Git and SSH signatures; never contacts a server or Box."""
 import contextlib
 from datetime import datetime, timedelta, timezone
 import io
@@ -13,7 +13,6 @@ from support import PROJECT, REPO
 from boxsync.__main__ import main
 from boxsync.apply import apply_writeback
 from boxsync.gitio import GitReader
-from boxsync.multica_cli import ApprovalCliRunner
 from boxsync.plan import canonical, plan_writeback, _live, _tree
 from boxsync.snapshot import Context, collect
 
@@ -44,7 +43,10 @@ class ApplyFixture(unittest.TestCase):
         (self.tracked / 'b.txt').write_bytes(b'Git second note.\n')
         policy = self.repo / 'box-config-sync'
         policy.mkdir()
-        (policy / 'approvers.json').write_bytes((PROJECT / 'approvers.json').read_bytes())
+        self.key = self.root / 'key'
+        subprocess.run(['/usr/bin/ssh-keygen', '-q', '-t', 'ed25519', '-N', '', '-f', str(self.key)], check=True)
+        self.signer = 'owner ' + self.key.with_suffix('.pub').read_text().strip()
+        (policy / 'approvers.json').write_bytes(canonical({'schema':'boxsync-approvers/v1', 'ssh_allowed_signers':[self.signer]}))
         self.commit()
         self.base = self.git('rev-parse', 'HEAD').stdout.decode().strip()
         self.git('update-ref', 'refs/remotes/origin/main', self.base)
@@ -60,28 +62,9 @@ class ApplyFixture(unittest.TestCase):
         self.reader = GitReader(self.repo, self.base)
         self.data = self.root / 'cli.json'
         self.log = self.root / 'cli.log'
-        self.binary = self.root / 'fake-multica'
-        self.binary.write_text('''#!/usr/bin/env python3
-import json, os, sys
-from pathlib import Path
-args = sys.argv[1:]
-with open(os.environ['FAKE_LOG'], 'a') as f:
-    f.write(json.dumps(args) + '\\n')
-data = json.loads(Path(os.environ['FAKE_DATA']).read_text())
-args = args[2:] # --profile <name>
-args = args[:-2] # --output json
-if args[:2] == ['issue', 'get']:
-    value = data['issue']
-elif args[:3] == ['issue', 'comment', 'list']:
-    value = data['comments']
-elif args == ['auth', 'status']:
-    value = data['identity']
-else:
-    sys.exit(99)
-print(json.dumps(value))
-''')
-        self.binary.chmod(0o700)
-        self.cli = ApprovalCliRunner(binary=str(self.binary), interval=0, env_provider=self.env)
+        self.signature = None
+        self.payload = None
+        self.ack = None
 
     def env(self):
         value = {k: v for k, v in os.environ.items() if not k.startswith(('GIT_', 'MULTICA_'))}
@@ -111,19 +94,23 @@ print(json.dumps(value))
     def approval(self, plan, *, comment_id=COMMENT, rollback_id=None, **changes):
         action = 'rollback' if rollback_id else plan['action']
         binding = 'audit=' + rollback_id if rollback_id else 'plan=' + plan['plan_sha256']
-        comment = {'id': comment_id, 'issue_id': ISSUE, 'author_type': 'member',
-                   'author_id': OWNER, 'revision': 1, 'created_at': (self.now + timedelta(seconds=2 if rollback_id else 1)).isoformat(),
-                   'content': f'BOXSYNC-APPROVE v1 action={action} {binding} base={self.base} box=fixture expires=' +
-                              (self.now + timedelta(hours=1)).isoformat()}
-        comment.update(changes)
-        data = {'issue': {'id': ISSUE, 'identifier': 'ACM-931'}, 'comments': [comment],
-                'identity': {'user_id': BOT}}
-        self.data.write_bytes(canonical(data))
-        return data
+        self.payload = (f'BOXSYNC-APPROVE v1 action={action} {binding} base={self.base} box=fixture expires='
+                        + (self.now + timedelta(hours=1)).isoformat())
+        self.sign_payload()
+        return self.payload
+
+    def sign_payload(self):
+        message = self.root / 'payload'
+        message.write_text(self.payload)
+        self.signature = Path(str(message) + '.sig')
+        self.signature.unlink(missing_ok=True)
+        subprocess.run(['/usr/bin/ssh-keygen', '-Y', 'sign', '-f', str(self.key),
+                        '-n', 'boxsync-approve', str(message)], capture_output=True, check=True)
 
     def apply(self, plan, **kwargs):
-        return apply_writeback(plan, self.reader, self.live, self.state, self.cli,
-            issue='ACM-931', comment_id=kwargs.pop('comment_id', COMMENT), action=plan['action'],
+        kwargs.pop('comment_id', None)
+        return apply_writeback(plan, self.reader, self.live, self.state,
+            issue='ACM-931', approval_sig=self.signature, approval_payload=self.payload, ack_gate=self.ack, action=plan['action'],
             digest=plan['plan_sha256'], base=self.base, box='fixture',
             now=self.now + timedelta(seconds=2), **kwargs)
 
@@ -133,7 +120,7 @@ print(json.dumps(value))
         with patch.dict(os.environ, self.env()), contextlib.redirect_stdout(out):
             code = main(['apply-writeback', '--plan', str(self.state / 'plans' / (plan['plan_id'] + '.json')),
                          '--plan-sha256', plan['plan_sha256'], '--approve', 'ACM-931',
-                         '--approval-comment', COMMENT, '--action', plan['action'], '--base-sha', self.base,
+                         '--approval-sig', str(self.signature), '--approval-payload', self.payload or '', '--action', plan['action'], '--base-sha', self.base,
                          '--box-id', 'fixture', '--repo', str(self.repo), '--state-dir', str(self.state),
-                         '--fixture-home', str(self.root / 'home'), '--cli-binary', str(self.binary)])
+                         '--fixture-home', str(self.root / 'home'), *(['--ack-gate', self.ack] if self.ack else [])])
         return code, json.loads(out.getvalue())

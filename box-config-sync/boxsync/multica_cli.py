@@ -107,20 +107,3 @@ class CliRunner:
                         proc.wait()
         except OSError:
             raise CliError() from None
-
-
-def assert_approval_read_only(args):
-    args = tuple(args)
-    if args == ("auth", "status"):
-        return
-    if len(args) == 3 and args[:2] == ("issue", "get") and re.fullmatch(r"ACM-[1-9][0-9]*", args[2]):
-        return
-    if (len(args) == 6 and args[:3] == ("issue", "comment", "list")
-            and _UUID.fullmatch(args[3]) and args[4] == "--thread" and _UUID.fullmatch(args[5])):
-        return
-    raise CommandNotAllowed("command_not_allowed")
-
-
-class ApprovalCliRunner(CliRunner):
-    """Approval reads have a separate grammar; collection stays unchanged."""
-    ASSERT_ARGS = staticmethod(assert_approval_read_only)

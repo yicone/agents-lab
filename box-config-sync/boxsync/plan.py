@@ -88,6 +88,8 @@ def gate_ack(plan, state):
 
 
 def approval_template(plan, state, box):
+    if plan['direction'] == 'box-to-git':
+        return '--ack-gate ' + gate_ack(plan, state) if first_ingest(plan) else 'Local commit + bundle; approval via GitHub PR.'
     line = (f"BOXSYNC-APPROVE v1 action={plan['action']} plan={plan['plan_sha256']} "
             f"base={plan['base']['git_commit']} box={box} expires={plan['expires_at']}")
     if first_ingest(plan):
@@ -542,7 +544,7 @@ def command(args, parser):
                               snapshot_bytes=raw.data)
         print(json.dumps(plan, ensure_ascii=False, sort_keys=True) if args.format == "json"
               else plan["plan_id"] + " " + plan["plan_sha256"] + " gate=" + plan["gate"]["state"])
-        if first_ingest(plan):
+        if first_ingest(plan) or plan["direction"] == "git-to-box":
             print(approval_template(plan, args.state_dir, BOX_HOST), file=sys.stderr)
         if plan["gate"]["state"] in ("block", "error"):
             return 4

@@ -141,8 +141,8 @@ class FileApplyTests(ApplyFixture):
         report = reconcile(doc, self.reader.workflows(), now=self.now)
         self.assertEqual(report['summary'], {'aligned': 1})
         self.approval(plan, comment_id=OTHER, rollback_id=entry['audit_id'])
-        code, restored = rollback(entry['audit_id'], self.reader, self.live, self.state, self.cli,
-            issue='ACM-931', comment_id=OTHER, action='rollback', base=self.base,
+        code, restored = rollback(entry['audit_id'], self.reader, self.live, self.state,
+            issue='ACM-931', approval_sig=self.signature, approval_payload=self.payload, action='rollback', base=self.base,
             box='fixture', now=self.now + __import__('datetime').timedelta(seconds=3))
         self.assertEqual(code, 0, restored)
         self.assertEqual(_live(self.live / 'example'), self.before)
@@ -176,8 +176,8 @@ class FileApplyTests(ApplyFixture):
         self.approval(plan, comment_id=OTHER, rollback_id=entry['audit_id'])
         (self.live / 'example/b.txt').write_bytes(b'Later external edit.\n')
         before = _live(self.live / 'example')
-        code, result = rollback(entry['audit_id'], self.reader, self.live, self.state, self.cli,
-            issue='ACM-931', comment_id=OTHER, action='rollback', base=self.base,
+        code, result = rollback(entry['audit_id'], self.reader, self.live, self.state,
+            issue='ACM-931', approval_sig=self.signature, approval_payload=self.payload, action='rollback', base=self.base,
             box='fixture', now=self.now + __import__('datetime').timedelta(seconds=3))
         self.assertEqual(code, 5)
         self.assertEqual(_live(self.live / 'example'), before)
@@ -210,8 +210,8 @@ class FileApplyTests(ApplyFixture):
         (self.state / entry['backup_path'] / blob).write_bytes(b'Tampered backup.\n')
         before = _live(self.live / 'example')
         self.approval(plan, comment_id=OTHER, rollback_id=entry['audit_id'])
-        code, entry = rollback(entry['audit_id'], self.reader, self.live, self.state, self.cli,
-            issue='ACM-931', comment_id=OTHER, action='rollback', base=self.base,
+        code, entry = rollback(entry['audit_id'], self.reader, self.live, self.state,
+            issue='ACM-931', approval_sig=self.signature, approval_payload=self.payload, action='rollback', base=self.base,
             box='fixture', now=self.now + __import__('datetime').timedelta(seconds=3))
         self.assertEqual(code, 4)
         self.assertEqual(_live(self.live / 'example'), before)
@@ -231,8 +231,8 @@ class FileApplyTests(ApplyFixture):
         self.assertEqual(code, 0, entry)
         self.assertFalse((self.live / 'example/b.txt').exists())
         self.approval(plan, comment_id=OTHER, rollback_id=entry['audit_id'])
-        code, restored = rollback(entry['audit_id'], self.reader, self.live, self.state, self.cli,
-            issue='ACM-931', comment_id=OTHER, action='rollback', base=self.base,
+        code, restored = rollback(entry['audit_id'], self.reader, self.live, self.state,
+            issue='ACM-931', approval_sig=self.signature, approval_payload=self.payload, action='rollback', base=self.base,
             box='fixture', now=self.now + __import__('datetime').timedelta(seconds=3))
         self.assertEqual(code, 0, restored)
         self.assertEqual(_live(self.live / 'example'), self.before)
