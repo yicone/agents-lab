@@ -6,7 +6,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import PurePath
 
-from .policy import MAX_FILE_BYTES, Policy
+from .policy import MAX_FILE_BYTES, Policy, is_ignored_metadata
 
 
 class UnsafeIO(Exception):
@@ -53,7 +53,7 @@ def entries(fd, policy, parent=""):
     """Only name access precedes policy. Callers may inspect the yielded entries."""
     with os.scandir(fd) as iterator:
         for entry in iterator:
-            if not policy.skip(entry.name, parent):
+            if not is_ignored_metadata(entry.name) and not policy.skip(entry.name, parent):
                 yield entry
 
 

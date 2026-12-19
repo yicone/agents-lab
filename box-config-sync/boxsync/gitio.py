@@ -13,7 +13,7 @@ import subprocess
 import tempfile
 
 from .domains.workflows import frontmatter
-from .policy import MAX_FILE_BYTES, MAX_TREE_ENTRIES, Policy
+from .policy import MAX_FILE_BYTES, MAX_TREE_ENTRIES, Policy, is_ignored_metadata
 from .instructions import instructions_sha256
 
 ALLOWED_COMMANDS = frozenset(("fetch", "show", "cat-file", "rev-parse", "ls-tree"))
@@ -171,6 +171,8 @@ class GitReader:
                 mode, kind, oid, size = meta.split()
                 path = raw_path.decode("utf-8")
                 parts = PurePosixPath(path).parts
+                if any(is_ignored_metadata(part) for part in parts[2:]):
+                    continue
                 if len(parts) < 4 or parts[:2] != ("grok-workflows", "skills-user"):
                     raise GitError("unsupported_entry")
                 directory = parts[2]
@@ -178,7 +180,7 @@ class GitReader:
                 if policy.denied_path("/".join(parts[:3])):
                     raise GitError("denied")
                 grouped.setdefault(directory, [])
-                if policy.denied_path(path) or parts[-1] == ".DS_Store":
+                if policy.denied_path(path):
                     continue
                 grouped[directory].append((relative, mode, kind, oid, size))
             rows = []
