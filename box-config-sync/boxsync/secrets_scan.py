@@ -16,6 +16,8 @@ _PATTERNS += [
     ("long_base64", re.compile(r"\b[A-Za-z0-9+/]{48,}={0,2}")),
 ]
 _ENTROPY = re.compile(r"[A-Za-z0-9+/_=-]{32,}")
+# A readable outer path cannot certify an embedded token-shaped run.
+_BASE64_RUN = re.compile(r"[A-Za-z0-9+/=]{32,}")
 _HASH = re.compile(r"(?:[a-fA-F0-9]{40}|[a-fA-F0-9]{64})\Z")
 
 
@@ -28,8 +30,10 @@ def _local_path(value):
     # Require multiple readable lowercase components, checking each separately:
     # a random token embedded in a path must not inherit a path-wide exemption.
     parts = value.strip("/").split("/")
-    # A slash-separated base64 token is ambiguous even when each segment looks
-    # readable. Require a separator outside the standard base64 alphabet.
+    # Do not grant an outer separator's exemption to an internal token-sized
+    # base64 run, even when that run consists of several readable path segments.
+    if _BASE64_RUN.search(value):
+        return False
     return (any(mark in value for mark in ("-", "_")) and len(parts) >= 2 and all(
         re.fullmatch(r"[a-z0-9]+(?:[-_][a-z0-9]+)*", part)
         and all(re.fullmatch(r"[a-z]{1,16}|[0-9]{1,8}", word) and _entropy(word) <= 3.5

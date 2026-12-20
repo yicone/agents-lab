@@ -39,3 +39,20 @@ class SecretScanTests(unittest.TestCase):
             with self.subTest(text=text):
                 self.assertTrue({"long_base64", "high_entropy"} <=
                                 {f["rule"] for f in scan(text)})
+
+    def test_outer_path_separators_cannot_exempt_embedded_tokens(self):
+        short = "qwertyuiopa/93847165/asdfghjklz/20684937"
+        long = short + "/xcvbnmpoqw/57319028"
+        for token in (short, long):
+            for prefix, suffix in (
+                ("~/a-b/", "/"),
+                ("~/a_b/", "/"),
+                ("~/local-project/", "/archive-notes/"),
+                ("workspace/local_project/", "/backup_2026/"),
+                ("~/", "/archive-notes/"),
+            ):
+                with self.subTest(token_length=len(token), prefix=prefix, suffix=suffix):
+                    rules = {f["rule"] for f in scan(prefix + token + suffix)}
+                    self.assertIn("high_entropy", rules)
+                    if token == long:
+                        self.assertIn("long_base64", rules)
