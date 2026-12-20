@@ -28,7 +28,9 @@ def _local_path(value):
     # Require multiple readable lowercase components, checking each separately:
     # a random token embedded in a path must not inherit a path-wide exemption.
     parts = value.strip("/").split("/")
-    return (len(parts) >= 2 and all(
+    # A slash-separated base64 token is ambiguous even when each segment looks
+    # readable. Require a separator outside the standard base64 alphabet.
+    return (any(mark in value for mark in ("-", "_")) and len(parts) >= 2 and all(
         re.fullmatch(r"[a-z0-9]+(?:[-_][a-z0-9]+)*", part)
         and all(re.fullmatch(r"[a-z]{1,16}|[0-9]{1,8}", word) and _entropy(word) <= 3.5
                 for word in re.split("[-_]", part))

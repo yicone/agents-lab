@@ -30,3 +30,12 @@ class SecretScanTests(unittest.TestCase):
         ):
             with self.subTest(value=value):
                 self.assertIn(rule, {f["rule"] for f in scan(value)})
+
+    def test_numeric_slash_base64_is_not_a_local_path(self):
+        import base64
+        value = "qwertyuiopa/93847165/asdfghjklz/20684937/xcvbnmpoqw/57319028"
+        self.assertEqual(len(base64.b64decode(value, validate=True)), 45)
+        for text in (value, "~/" + value + "/"):
+            with self.subTest(text=text):
+                self.assertTrue({"long_base64", "high_entropy"} <=
+                                {f["rule"] for f in scan(text)})
