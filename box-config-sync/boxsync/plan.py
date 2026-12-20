@@ -115,8 +115,6 @@ def _live(root):
             raise UnsafeIO("too_large")
         before = os.fstat(fd)
         for entry in entries(fd, policy, parent):
-            if entry.name == ".DS_Store":
-                continue
             count += 1
             if count > MAX_TREE_ENTRIES:
                 raise UnsafeIO("too_large")

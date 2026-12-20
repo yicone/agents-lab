@@ -110,6 +110,41 @@ class TransportFixture(unittest.TestCase):
         self.assertIsNone(data["sources"])
         self.assertIsNone(data["git_leg"])
 
+        # This assertion tests snapshot isolation, not host installation scans or
+        # live upgrade probes. Build the real skills document from private inputs.
+        from multica_board import skills_view
+        from multica_board.skill_upgrade import UpgradeReport
+
+        skills_root = Path(self.tmp.name) / "skills-fixture"
+        installed = skills_root / "installed" / "snapshot-fixture"
+        installed.mkdir(parents=True)
+        (installed / "SKILL.md").write_text(
+            "---\nname: snapshot-fixture\ndescription: Local test fixture.\n---\n")
+        inventory = skills_root / "inventory.json"
+        inventory.write_text('{"skills": []}')
+        tools = skills_root / "tools.json"
+        tools.write_text(json.dumps({"roots": [{"path": str(installed.parent),
+                                               "tools": ["codex"], "kind": "direct"}],
+                                     "tools": [{"id": "codex", "label": "Codex"}]}))
+        real_document = skills_view.skills_document
+        builds = []
+
+        def isolated_document(days):
+            # Force a cold rebuild for BOTH requests: equality must not rely on
+            # the first response surviving the production document-cache TTL.
+            with mock.patch.object(skills_view, "_CACHE", {}), \
+                 mock.patch.object(skills_view, "check_upgrades",
+                                   return_value=UpgradeReport("ok", "Fixture", {})):
+                document = real_document(
+                    days, repo_root=skills_root, inventory_path=inventory,
+                    tool_roots_path=tools, staging_root=skills_root / "staging",
+                    lock_path=skills_root / "missing-lock.json",
+                    changelog_dir=None, scan_roots=[installed.parent])
+            self.assertTrue(document["ok"])
+            self.assertTrue(document["items"])
+            builds.append(document)
+            return document
+
         def skills_body():
             fixed = datetime(2026, 11, 19, tzinfo=timezone.utc)
             with mock.patch("multica_board.runtime_load.collect_runtime_load",
@@ -119,7 +154,8 @@ class TransportFixture(unittest.TestCase):
                  mock.patch("multica_board.skill_grok_export.grok_export_skills",
                             return_value=([], {"id": "grok_bot_export", "state": "absent",
                                               "detail": "x"})), \
-                 mock.patch("multica_board.skills_view._now", return_value=fixed):
+                 mock.patch("multica_board.skills_view._now", return_value=fixed), \
+                 mock.patch.object(skills_view, "skills_document", side_effect=isolated_document):
                 return self.req("GET", "/api/skills")
 
         response, skills_before = skills_body()
@@ -166,6 +202,8 @@ class TransportFixture(unittest.TestCase):
         response, skills_after = skills_body()
         self.assertEqual(response.status, 200)
         self.assertEqual(skills_after, skills_before)
+        self.assertEqual(len(builds), 2)
+        self.assertIsNot(builds[0], builds[1])
 
     def test_no_subprocess_while_serving_box_config(self):
         # §5.6.6: the board never spawns a process serving /api/box-config.

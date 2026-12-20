@@ -32,8 +32,6 @@ def tree_sha256(root, policy=None):
             raise UnsafeIO("too_large")
         before = os.fstat(fd)
         for entry in entries(fd, policy, relative):
-            if entry.name == ".DS_Store":
-                continue
             count += 1
             if count > MAX_TREE_ENTRIES:
                 raise UnsafeIO("too_large")

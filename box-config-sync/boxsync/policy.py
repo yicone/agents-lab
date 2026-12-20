@@ -19,6 +19,11 @@ _GROUPS = (
 )
 
 
+def is_ignored_metadata(name):
+    """macOS housekeeping names, at every level (before inspecting entries)."""
+    return name == ".DS_Store" or name.startswith("._")
+
+
 class Policy:
     def __init__(self, extra_patterns=()):
         self.extra_patterns = tuple(pattern.lower() for pattern in extra_patterns)

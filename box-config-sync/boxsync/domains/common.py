@@ -84,8 +84,6 @@ def walk_metadata(root, policy, *, content=False, max_bytes=None):
             raise UnsafeIO("too_large")
         before = os.fstat(fd)
         for entry in entries(fd, policy, parent):
-            if entry.name == ".DS_Store":
-                continue
             visited += 1
             if visited > MAX_TREE_ENTRIES:
                 raise UnsafeIO("too_large")
