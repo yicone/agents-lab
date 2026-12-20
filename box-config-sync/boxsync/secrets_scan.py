@@ -16,8 +16,9 @@ _PATTERNS += [
     ("long_base64", re.compile(r"\b[A-Za-z0-9+/]{48,}={0,2}")),
 ]
 _ENTROPY = re.compile(r"[A-Za-z0-9+/_=-]{32,}")
-# A readable outer path cannot certify an embedded token-shaped run.
-_BASE64_RUN = re.compile(r"[A-Za-z0-9+/=]{32,}")
+# Slashes delimit path components; never join them into a token-sized run.
+_BASE64_RUN = re.compile(r"[A-Za-z0-9+=]{33,}")
+_READABLE_WORD = re.compile(r"(?:[a-z]+|[A-Z][a-z]+)(?:[A-Z][a-z]+)*\Z")
 _HASH = re.compile(r"(?:[a-fA-F0-9]{40}|[a-fA-F0-9]{64})\Z")
 
 
@@ -26,25 +27,41 @@ def _entropy(value):
     return -sum((count / size) * math.log2(count / size) for count in Counter(value).values())
 
 
+def _readable_word(value):
+    # Alternating random case can match camelCase syntax; readable words have
+    # longer lowercase runs rather than a capital every other character.
+    return (_READABLE_WORD.fullmatch(value) is not None
+            and sum(char.isupper() for char in value) * 3 <= len(value))
+
+
 def _local_path(value):
-    # Require multiple readable lowercase components, checking each separately:
-    # a random token embedded in a path must not inherit a path-wide exemption.
+    # Certify every component, so readable neighbours cannot hide a token.
     parts = value.strip("/").split("/")
-    # Do not grant an outer separator's exemption to an internal token-sized
-    # base64 run, even when that run consists of several readable path segments.
-    if _BASE64_RUN.search(value):
+    if len(parts) < 2:
         return False
-    return (any(mark in value for mark in ("-", "_")) and len(parts) >= 2 and all(
-        re.fullmatch(r"[a-z0-9]+(?:[-_][a-z0-9]+)*", part)
-        and all(re.fullmatch(r"[a-z]{1,16}|[0-9]{1,8}", word) and _entropy(word) <= 3.5
-                for word in re.split("[-_]", part))
-        for part in parts))
+    for part in parts:
+        if _BASE64_RUN.search(part):
+            return False
+        # Bare numeric components are ambiguous base64, except ISO dates.
+        if re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", part):
+            continue
+        words = re.split("[-_]", part)
+        if not any(_readable_word(word) for word in words):
+            return False
+        for word in words:
+            if re.fullmatch(r"[0-9]{1,8}", word):
+                continue
+            if not (1 <= len(word) <= 32 and _readable_word(word)
+                    and _entropy(word) <= 4.0):
+                return False
+    return True
 
 
 def _slash_identifiers(value):
-    # Exactly three CamelCase identifiers; ordinary base64 stays eligible.
-    return re.fullmatch(r"(?:[A-Z][a-z]+){2,}/(?:[A-Z][a-z]+){2,}/(?:[A-Z][a-z]+){2,}",
-                        value) is not None
+    # Two or more camelCase/PascalCase identifiers, with no base64 suffix.
+    identifier = r"(?:[a-z]+(?:[A-Z][a-z]+)+|(?:[A-Z][a-z]+){2,})"
+    return (re.fullmatch(identifier + r"(?:/" + identifier + r")+", value) is not None
+            and all(_readable_word(part) for part in value.split("/")))
 
 
 def scan(text):
@@ -56,7 +73,10 @@ def scan(text):
                 if rule in ("long_hex", "long_base64", "high_entropy") and _HASH.fullmatch(value):
                     continue
                 if rule == "assignment":
-                    rhs = re.split(r"[=:]", value, maxsplit=1)[1].strip().strip('"')
+                    rhs = re.split(r"[=:]", value, maxsplit=1)[1].strip()
+                    # Strip only surrounding Markdown/argument delimiters;
+                    # text appended to a placeholder must still be reported.
+                    rhs = rhs.lstrip('`"\x27([{').rstrip('`"\x27)]}')
                     if re.fullmatch(r"<[^<>\s]+>", rhs):
                         continue
                 if rule == "long_base64" and (_local_path(value) or _slash_identifiers(value)):

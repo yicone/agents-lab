@@ -5,6 +5,70 @@ from boxsync.secrets_scan import scan
 
 
 class SecretScanTests(unittest.TestCase):
+    def test_markdown_delimited_placeholders(self):
+        for value in (
+            '`--token=<token>`', '``--token=<token>``',
+            '(--token=<token>)', '[--token=<token>]', '{--token=<token>}',
+            '`api_key="<YOUR_KEY>"`', "'--token=<token>'",
+            '--token=(<token>)', '--token=[<token>]', '--token={<token>}',
+        ):
+            with self.subTest(value=value):
+                self.assertEqual(scan(value), [])
+
+    def test_lower_camel_slash_identifiers(self):
+        for value in (
+            'ensureCloudFunctionMode/ensureContainerMode/setContainerCallback',
+            'ensureCloudFunctionMode/ensureContainerMode',
+            'ApplicationController/ensureContainerMode/WorkflowDispatcher',
+        ):
+            with self.subTest(value=value):
+                self.assertEqual(scan(value), [])
+
+    def test_readable_path_components(self):
+        for value in (
+            '~/Workspace/TradingAgents/internationalization/archive_2026-12-20/',
+            '~/workspace/internationalization/configurationmanagement/',
+            '~/Workspace/TradingAgents/ConfigurationManagement/',
+            'Workspace/TradingAgents/configuration-management/archive_2026-12-20/',
+        ):
+            with self.subTest(value=value):
+                self.assertEqual(scan(value), [])
+
+    def test_wrapped_real_assignments_are_not_placeholders(self):
+        for value in (
+            '`--token=ghp_realSecret1234567890`', 'token=real_secret',
+            '`--token=<token>actual`', '--token=(<token>actual)',
+            '--token=<token>)actual', '--token=<token>=',
+        ):
+            with self.subTest(value=value):
+                self.assertIn('assignment', {f['rule'] for f in scan(value)})
+
+    def test_slash_tokens_remain_detected(self):
+        stem = 'ensureCloudFunctionMode/ensureContainerMode/setContainerCallback'
+        for value in (
+            stem + '1', stem + '+', stem + '=',
+            'eNsUrEcLoUdFuNcTiOnMoDe/eNsUrEcOnTaInErMoDe/sEtCaLlBaCk',
+        ):
+            with self.subTest(value=value):
+                self.assertIn('long_base64', {f['rule'] for f in scan(value)})
+
+    def test_random_components_inside_readable_paths_remain_detected(self):
+        for value in (
+            '~/workspace/sk_live_AbCdEf1234567890XyZ/foo',
+            '~/a/Q29uZmlnU2VjcmV0VG9rZW5WYWx1ZTEyMzQ1Njc4/b',
+        ):
+            with self.subTest(value=value):
+                self.assertTrue(scan(value))
+        for token in (
+            'sk_live_AbCdEf1234567890XyZ',
+            'Q29uZmlnU2VjcmV0VG9rZW5WYWx1ZTEyMzQ1Njc4',
+            'Q7vNx9ZaK2bLm4PcR8dSf6TgH3jUw5Ye',
+            'abcdefghijklmnopqrstuvwxyzabcdef',
+        ):
+            with self.subTest(token=token):
+                rules = {f['rule'] for f in scan('~/Workspace/' + token + '/archive_2026-12-20/')}
+                self.assertIn('high_entropy', rules)
+
     def test_readable_paths_and_placeholders(self):
         for value in (
             "~/workspace/quick-brown-fox/jumps-over-lazy-dog/archive_2026-12-19/",
