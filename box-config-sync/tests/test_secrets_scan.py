@@ -1,3 +1,4 @@
+import random
 import unittest
 
 from support import PROJECT
@@ -5,6 +6,26 @@ from boxsync.secrets_scan import scan
 
 
 class SecretScanTests(unittest.TestCase):
+    def test_low_alphabet_random_paths_have_no_length_cliff(self):
+        rng = random.Random(1203)
+        for length in (31, 32, 33, 48):
+            for trial in range(200):
+                token = ''.join(rng.choice('abcdefghijklmnop') for _ in range(length))
+                for template in (
+                    '~/Workspace/{}/TradingAgents/archive_2026-12-20/',
+                    '~/local-project/Workspace/{}/TradingAgents/archive-notes/',
+                    'workspace/local_project/Workspace/{}/TradingAgents/backup_2026/',
+                ):
+                    with self.subTest(length=length, trial=trial, template=template):
+                        self.assertTrue(scan(template.format(token)))
+
+    def test_unknown_lowercase_words_do_not_certify_paths(self):
+        for token in ('glfilpnjgpiegmhpgfdihpagklllpnjj',
+                      'glfilpnjgpiegmhpgfdihpagklllpnjja'):
+            with self.subTest(length=len(token)):
+                self.assertIn('long_base64', {f['rule'] for f in scan(
+                    '~/Workspace/' + token + '/TradingAgents/archive_2026-12-20/')})
+
     def test_markdown_delimited_placeholders(self):
         for value in (
             '`--token=<token>`', '``--token=<token>``',

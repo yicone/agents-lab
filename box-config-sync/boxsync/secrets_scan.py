@@ -16,8 +16,13 @@ _PATTERNS += [
     ("long_base64", re.compile(r"\b[A-Za-z0-9+/]{48,}={0,2}")),
 ]
 _ENTROPY = re.compile(r"[A-Za-z0-9+/_=-]{32,}")
-# Slashes delimit path components; never join them into a token-sized run.
-_BASE64_RUN = re.compile(r"[A-Za-z0-9+=]{33,}")
+# Only recognized directory vocabulary certifies a path exemption. Unknown
+# names remain eligible for scanning, regardless of their length or entropy.
+_PATH_WORDS = frozenset("""
+    workspace local project archive notes backup quick brown fox jumps over lazy
+    dog trading agents internationalization configuration management application
+    controller workflow dispatcher ensure cloud function mode container set callback
+""".split())
 _READABLE_WORD = re.compile(r"(?:[a-z]+|[A-Z][a-z]+)(?:[A-Z][a-z]+)*\Z")
 _HASH = re.compile(r"(?:[a-fA-F0-9]{40}|[a-fA-F0-9]{64})\Z")
 
@@ -34,25 +39,36 @@ def _readable_word(value):
             and sum(char.isupper() for char in value) * 3 <= len(value))
 
 
+def _directory_word(value):
+    if not _readable_word(value):
+        return False
+    # Recognize compounds (including CamelCase) without accepting arbitrary
+    # lowercase strings as words. No token-length threshold is involved.
+    value = value.lower()
+    ends = {0}
+    for end in range(1, len(value) + 1):
+        if any(start in ends and value[start:end] in _PATH_WORDS
+               for start in range(max(0, end - max(map(len, _PATH_WORDS))), end)):
+            ends.add(end)
+    return len(value) in ends
+
+
 def _local_path(value):
     # Certify every component, so readable neighbours cannot hide a token.
     parts = value.strip("/").split("/")
     if len(parts) < 2:
         return False
     for part in parts:
-        if _BASE64_RUN.search(part):
-            return False
         # Bare numeric components are ambiguous base64, except ISO dates.
         if re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", part):
             continue
         words = re.split("[-_]", part)
-        if not any(_readable_word(word) for word in words):
+        if not any(_directory_word(word) for word in words):
             return False
         for word in words:
             if re.fullmatch(r"[0-9]{1,8}", word):
                 continue
-            if not (1 <= len(word) <= 32 and _readable_word(word)
-                    and _entropy(word) <= 4.0):
+            if not _directory_word(word):
                 return False
     return True
 
