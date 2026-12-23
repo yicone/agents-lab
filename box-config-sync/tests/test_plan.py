@@ -225,10 +225,9 @@ class PlanTests(unittest.TestCase):
         self.assertEqual(before, self.evidence())
 
     def test_schema_is_exact_approved_schema_and_jsonschema_accepts_plan(self):
-        approved = subprocess.run(["git", "-C", str(REPO), "show",
-            "482432f:multica-board/docs/schemas/box-config-writeback-plan.schema.json"],
-            check=True, capture_output=True).stdout
-        baseline = json.loads(approved)
+        # Frozen from the approved design at 482432f; usable without Git history.
+        approved = PROJECT / "tests/fixtures/approved-writeback-plan.schema.json"
+        baseline = json.loads(approved.read_text(encoding="utf-8"))
         current = load_schema("writeback-plan")
         # Approval and audit metadata evolved; the immutable plan contract did not.
         baseline['$defs'].pop('audit')
