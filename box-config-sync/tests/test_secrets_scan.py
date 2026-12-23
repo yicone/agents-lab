@@ -6,6 +6,24 @@ from boxsync.secrets_scan import scan
 
 
 class SecretScanTests(unittest.TestCase):
+    def test_inline_placeholders_before_chinese_punctuation(self):
+        for delimiter in ('`', '``'):
+            for suffix in ('，避免泄露', '。', '；请替换', '：示例'):
+                for assignment in ('--token=<token>', 'api_key=<YOUR_KEY>',
+                                   '--token=<尖括号占位符>'):
+                    with self.subTest(delimiter=delimiter, suffix=suffix,
+                                      assignment=assignment):
+                        self.assertEqual(scan(delimiter + assignment + delimiter + suffix), [])
+
+    def test_real_inline_assignments_before_chinese_punctuation(self):
+        for assignment in ('--token=real_secret_value', '--token=ghp_xxx',
+                           'api_key="sk-xxx"', 'password=real_secret',
+                           '--token=<token>actual'):
+            for delimiter in ('`', '``'):
+                with self.subTest(assignment=assignment, delimiter=delimiter):
+                    findings = scan(delimiter + assignment + delimiter + '，避免泄露')
+                    self.assertIn('assignment', {f['rule'] for f in findings})
+
     def test_low_alphabet_random_paths_have_no_length_cliff(self):
         rng = random.Random(1203)
         for length in (31, 32, 33, 48):
