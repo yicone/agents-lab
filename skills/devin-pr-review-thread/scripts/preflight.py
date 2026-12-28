@@ -12,7 +12,6 @@ import pathlib
 import subprocess
 import sys
 from typing import Any
-from zoneinfo import ZoneInfo
 
 from repository_binding import (
     BindingError,
@@ -32,13 +31,6 @@ MODEL_COMMAND_TIMEOUT_SECONDS = 60
 SESSION_LIST_COMMAND_TIMEOUT_SECONDS = 30
 GITHUB_IDENTITY_TIMEOUT_SECONDS = 20
 GITHUB_IDENTITY_ATTEMPTS = 2
-EXPIRY = dt.date(2026, 12, 1)
-
-
-def model_free_window_open(now: dt.datetime | None = None) -> bool:
-    """Conservatively stop at the start of the announced Pacific cutoff date."""
-    now = now or dt.datetime.now(dt.timezone.utc)
-    return now.astimezone(ZoneInfo("America/Los_Angeles")).date() < EXPIRY
 
 
 def run(argv: list[str], timeout: float = 12, cwd: str | None = None) -> tuple[int, str, str]:
@@ -124,7 +116,8 @@ def model_state() -> tuple[dict[str, Any], str | None]:
         ["devin", "models", "list", "--format", "json"],
         timeout=MODEL_COMMAND_TIMEOUT_SECONDS,
     )
-    result = {"label": None, "model_uid": None, "expires_on": EXPIRY.isoformat(), "available": False}
+    result = {"label": None, "model_uid": None, "expires_on": None, "available": False,
+              "eligibility_source": "account_model_catalog", "cost_tier": None}
     if error:
         return result, "model_output_invalid"
     if not isinstance(data, dict) or not isinstance(data.get("families"), list):
@@ -132,9 +125,16 @@ def model_state() -> tuple[dict[str, Any], str | None]:
     matches = [v for family in data["families"] if isinstance(family, dict) and isinstance(family.get("variants"), list)
                for v in family["variants"] if isinstance(v, dict) and v.get("model_uid") == MODEL_UID]
     exact = [v for v in matches if v.get("label") == MODEL_LABEL]
+    if len(exact) > 1:
+        return result, "model_output_invalid"
     if exact:
-        result.update(label=MODEL_LABEL, model_uid=MODEL_UID, available=model_free_window_open())
-        return result, None if result["available"] else "model_expired"
+        variant = exact[0]
+        result.update(label=MODEL_LABEL, model_uid=MODEL_UID, cost_tier=variant.get("cost_tier"))
+        # Account-scoped CLI pricing is authoritative; unknown or conflicting
+        # pricing must never silently enable a paid model.
+        free = variant.get("cost_tier") == "Free" and variant.get("cost_summary") in (None, "", "Free")
+        result["available"] = free
+        return result, None if free else "model_not_free"
     return result, "model_unavailable"
 
 
@@ -353,7 +353,7 @@ def main() -> int:
         "schema": SCHEMA, "status": "ok", "checked_at": now,
         "repository": {"canonical_root": root, "origin": None},
         "pr": {"number": args.pr, "head_sha": None},
-        "model": {"label": None, "model_uid": None, "expires_on": EXPIRY.isoformat(), "available": None},
+        "model": {"label": None, "model_uid": None, "expires_on": None, "available": None},
         "workspace_trust": {"state": "unknown", "source": args.trusted_workspaces,
                              "repository_root": "unknown", "session_root": "unknown"},
         "session": {"id": None, "registry_state": "unknown", "list_state": "unknown", "root": None},

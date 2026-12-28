@@ -1,5 +1,4 @@
 import json
-import datetime as dt
 import pathlib
 import tempfile
 import unittest
@@ -10,7 +9,7 @@ from preflight import (
     MODEL_COMMAND_TIMEOUT_SECONDS,
     SESSION_LIST_COMMAND_TIMEOUT_SECONDS,
     classify_github_error,
-    model_free_window_open,
+    model_state,
     pr_identity,
     GITHUB_IDENTITY_TIMEOUT_SECONDS,
     listed_session,
@@ -21,10 +20,26 @@ from preflight import (
 
 
 class GithubErrorClassificationTests(unittest.TestCase):
-    def test_pacific_free_period_boundary(self):
-        self.assertTrue(model_free_window_open(dt.datetime(2026, 11, 12, tzinfo=dt.timezone.utc)))
-        self.assertTrue(model_free_window_open(dt.datetime(2026, 12, 1, 7, 59, 59, tzinfo=dt.timezone.utc)))
-        self.assertFalse(model_free_window_open(dt.datetime(2026, 12, 1, 8, tzinfo=dt.timezone.utc)))
+    def test_account_catalog_free_eligibility(self):
+        for tier, summary, expected in [
+            ("Free", None, None), ("High cost", None, "model_not_free"),
+            (None, None, "model_not_free"), ("Free", "$1 / 1M", "model_not_free"),
+        ]:
+            data = {"families": [{"variants": [{"model_uid": "swe-2-high", "label": "SWE-2 High",
+                                               "cost_tier": tier, "cost_summary": summary}]}]}
+            with patch("preflight.command_json", return_value=(data, None)):
+                state, error = model_state()
+            self.assertEqual(error, expected)
+            self.assertEqual(state["available"], expected is None)
+            self.assertIsNone(state["expires_on"])
+
+    def test_model_identity_and_duplicates_fail_closed(self):
+        for variants, expected in [
+            ([{"model_uid": "swe-2.1-high", "label": "SWE-2.1 High", "cost_tier": "Free"}], "model_unavailable"),
+            ([{"model_uid": "swe-2-high", "label": "SWE-2 High", "cost_tier": "Free"}] * 2, "model_output_invalid"),
+        ]:
+            with patch("preflight.command_json", return_value=({"families": [{"variants": variants}]}, None)):
+                self.assertEqual(model_state()[1], expected)
 
     def test_identity_recovers_from_transport_timeout(self):
         with patch("preflight.run", side_effect=[(127, "", "TimeoutExpired"), (0, '{"headRefOid":"abc"}', "")]) as command:

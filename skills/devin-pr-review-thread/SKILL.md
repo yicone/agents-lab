@@ -44,6 +44,8 @@ For macOS hosts, install the login service once with `python3 scripts/install_la
 
 ## Failure policy
 
+The exact local model remains `swe-2-high / SWE-2 High`. Before every review, host preflight requires this account's live CLI model catalog to report `cost_tier: Free`, with no conflicting price summary. No fixed calendar expiry is used: the official self-serve local SWE-2 offer has no end date, but trial/enterprise/cloud pricing differs. Missing, paid, duplicate or ambiguous model metadata fails closed; never substitute SWE-2.1, Ultrafast, Fusion or a cloud session. See https://docs.devin.ai/desktop/models.
+
 The provider fails closed on unavailable review infrastructure, identity mismatch, malformed output, invalid findings, or unsuccessful publication. It returns a stable status and protected evidence path. The consuming agent must not inspect raw output or attempt a technical recovery; it should report `await-user` and preserve the control-plane round decision.
 
 Preflight reports `github_transport_unavailable` for proxy, TLS, DNS, timeout, or connection failures; `pr_not_found_or_forbidden` for a non-transport `gh` identity failure; and `github_response_invalid` for malformed GitHub output. It reports `repository_boundary_mismatch` when a request's resolved Git common directory differs from the enrolled repository, and `session_working_directory_drift` when the fixed Devin session is observed at a different workspace. These statuses identify host connectivity versus binding drift without asking the consuming agent to repair either one.
