@@ -9,7 +9,7 @@ This file is for the skill implementation and operator diagnostics. A consuming 
 | Status | Caller action |
 | --- | --- |
 | `ok` | Continue with the authorized review run. |
-| `workspace_untrusted`, `model_unavailable`, `model_expired`, `permission_denied`, `session_*`, `repository_boundary_mismatch`, `*_invalid`, `acp_startup_failed` | Stop and return `await-user` with the protected evidence path. |
+| `workspace_untrusted`, `model_unavailable`, `model_not_free`, `permission_denied`, `session_*`, `repository_boundary_mismatch`, `*_invalid`, `acp_startup_failed` | Stop and return `await-user` with the protected evidence path. |
 | `review-published` | Continue to round-control handoff. |
 
 The caller must not inspect or repair locks, trust stores, process lists, model catalogs, Desktop state, or permission settings. Those belong to the provider runtime.
