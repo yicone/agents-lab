@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 import agent_delivery as ad  # noqa: E402
+import netfail as nf  # noqa: E402
 import outbox as ob  # noqa: E402
 import sync_install  # noqa: E402
 
@@ -910,6 +911,125 @@ class AcceptanceResultAndDefaultSendTests(unittest.TestCase):
         self.assertIn("collect_acceptance_result", text)
         self.assertIn("decide_acceptance_result", text)
         self.assertIn("acceptance_result", text)
+
+
+class RateLimitHandlingTests(unittest.TestCase):
+    def test_netfail_classifies_rate_limit_as_network_not_parse(self):
+        samples = [
+            "multica --workspace-id x issue list: Too many requests. Please wait a moment and try again; if this keeps happening, reduce how frequently you call the API.",
+            "HTTP 429 Too Many Requests",
+            "rate limit exceeded",
+            "rate_limit reached",
+        ]
+        for msg in samples:
+            self.assertTrue(nf.is_rate_limit(msg), msg)
+            self.assertEqual(nf.classify(RuntimeError(msg)), "network", msg)
+
+        # Real parse/JSON failures still route to parse_failed
+        self.assertFalse(nf.is_rate_limit("json parse: Expecting value"))
+        self.assertEqual(nf.classify(json.JSONDecodeError("bad", "{", 0)), "parse")
+        self.assertEqual(nf.classify(RuntimeError("json parse: Expecting value")), "parse")
+        self.assertEqual(nf.classify(TypeError("issues field is not a list")), "parse")
+
+    def test_netfail_rate_limit_streak_alerts_at_threshold_and_recovers(self):
+        state = nf.empty_state()
+        wid = "8ebc87ea-27f2-42c4-90f6-24a04e64d3f5"
+        info = {
+            "name": "ACM Lab",
+            "slug": "acm-lab",
+            "error": "Too many requests. Please wait a moment and try again",
+        }
+        # First 5 ticks stay silent (no parse_failed, no premature net_alert)
+        for i in range(nf.STREAK - 1):
+            evs = nf.observe(state, ok_ids=set(), netfail={wid: info}, now=NOW + timedelta(minutes=5 * i))
+            self.assertEqual(evs, [])
+        # 6th consecutive tick emits 1 degraded net_alert
+        degraded = nf.observe(state, ok_ids=set(), netfail={wid: info}, now=NOW + timedelta(minutes=25))
+        self.assertEqual(len(degraded), 1)
+        self.assertEqual(degraded[0]["kind"], "net_alert")
+        self.assertEqual(degraded[0]["subtype"], "degraded")
+        # 7th tick recovery emits 1 recovered net_alert
+        recovered = nf.observe(state, ok_ids={wid}, netfail={}, now=NOW + timedelta(minutes=30))
+        self.assertEqual(len(recovered), 1)
+        self.assertEqual(recovered[0]["subtype"], "recovered")
+
+    def test_mc_raw_retries_on_429_with_backoff_and_succeeds(self):
+        mod = load_bridge()
+        mod.RATE_LIMIT_RETRIES = 2
+        mod.RATE_LIMIT_BACKOFF_S = 3.0
+        responses = [
+            subprocess.CompletedProcess(["multica"], 1, stdout="", stderr="Too many requests. Please wait a moment"),
+            subprocess.CompletedProcess(["multica"], 1, stdout="", stderr="Too many requests. Please wait a moment"),
+            subprocess.CompletedProcess(["multica"], 0, stdout='{"issues": []}', stderr=""),
+        ]
+        sleeps = []
+        orig_run = mod.subprocess.run
+        orig_sleep = mod.time.sleep
+        orig_uniform = mod.random.uniform
+        orig_log = mod.log
+        try:
+            mod.subprocess.run = lambda *a, **kw: responses.pop(0)
+            mod.time.sleep = lambda s: sleeps.append(s)
+            mod.random.uniform = lambda a, b: 0.5
+            mod.log = lambda _msg: None
+            data = mod.mc("--workspace-id", "w1", "issue", "list", "--output", "json")
+        finally:
+            mod.subprocess.run = orig_run
+            mod.time.sleep = orig_sleep
+            mod.random.uniform = orig_uniform
+            mod.log = orig_log
+        self.assertEqual(data, {"issues": []})
+        self.assertEqual(sleeps, [3.5, 9.5])
+
+    def test_mc_does_not_retry_non_rate_limit_error(self):
+        mod = load_bridge()
+        mod.RATE_LIMIT_RETRIES = 2
+        calls = []
+        sleeps = []
+        orig_run = mod.subprocess.run
+        orig_sleep = mod.time.sleep
+        try:
+            def fake_run(*a, **kw):
+                calls.append(a)
+                return subprocess.CompletedProcess(["multica"], 1, stdout="", stderr="authentication failed")
+            mod.subprocess.run = fake_run
+            mod.time.sleep = lambda s: sleeps.append(s)
+            with self.assertRaises(RuntimeError):
+                mod.mc("workspace", "list", "--output", "json")
+        finally:
+            mod.subprocess.run = orig_run
+            mod.time.sleep = orig_sleep
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(sleeps, [])
+
+    def test_mc_raises_rate_limit_after_exhausting_retries(self):
+        mod = load_bridge()
+        mod.RATE_LIMIT_RETRIES = 2
+        mod.RATE_LIMIT_BACKOFF_S = 1.0
+        calls = []
+        sleeps = []
+        orig_run = mod.subprocess.run
+        orig_sleep = mod.time.sleep
+        orig_uniform = mod.random.uniform
+        orig_log = mod.log
+        try:
+            def fake_run(*a, **kw):
+                calls.append(a)
+                return subprocess.CompletedProcess(["multica"], 1, stdout="", stderr="Too many requests. Please wait")
+            mod.subprocess.run = fake_run
+            mod.time.sleep = lambda s: sleeps.append(s)
+            mod.random.uniform = lambda a, b: 0.0
+            mod.log = lambda _msg: None
+            with self.assertRaises(RuntimeError) as ctx:
+                mod.mc("workspace", "list", "--output", "json")
+        finally:
+            mod.subprocess.run = orig_run
+            mod.time.sleep = orig_sleep
+            mod.random.uniform = orig_uniform
+            mod.log = orig_log
+        self.assertEqual(len(calls), 3)
+        self.assertEqual(sleeps, [1.0, 3.0])
+        self.assertEqual(nf.classify(ctx.exception), "network")
 
 
 if __name__ == "__main__":

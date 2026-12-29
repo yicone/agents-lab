@@ -38,7 +38,7 @@ Rerun:  ~/.local/state/multica-bridge/rerun.json  (capacity planner; auto_rerun 
         on = `issue rerun` for at-capacity failures only, 3 attempts 5/10/20 min, steward notified)
 Replay: --replay EVENT_ID... | --replay-dead-letter  [--reset-circuit]
 """
-import json, os, re, socket, subprocess, sys, urllib.error, urllib.request, datetime
+import json, os, random, re, socket, subprocess, sys, time, urllib.error, urllib.request, datetime
 from urllib.parse import urlparse
 
 HOME = os.path.expanduser("~")
@@ -75,6 +75,9 @@ FIELDS = "id,identifier,title,status,assignee_id,project_id,updated_at,last_acti
 CLIP = 900
 WS_LIST_KEY = "__workspace_list__"  # netfail streak key for `workspace list` itself
 NULL_BURST = 5  # more unseen in_review/blocked issues than this in one workspace = lost baseline
+RATE_LIMIT_RETRIES = max(0, int(os.environ.get("MB_429_RETRIES", "2")))
+RATE_LIMIT_BACKOFF_S = max(0.0, float(os.environ.get("MB_429_BACKOFF", "3.0")))
+PAGE_DELAY_S = max(0.0, float(os.environ.get("MB_PAGE_DELAY", "0.25")))
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
     """Do not follow redirects (avoids sending Authorization to another host)."""
@@ -105,8 +108,18 @@ _TIMELINE_TRUNC_RE = re.compile(r"truncat", re.I)
 
 
 def mc_raw(*args):
-    return subprocess.run(["multica", "--profile", PROFILE, *args], cwd="/tmp", env=ENV,
-                          capture_output=True, text=True, timeout=90)
+    out = None
+    for attempt in range(RATE_LIMIT_RETRIES + 1):
+        out = subprocess.run(["multica", "--profile", PROFILE, *args], cwd="/tmp", env=ENV,
+                             capture_output=True, text=True, timeout=90)
+        if out.returncode == 0 or not nf.is_rate_limit(out.stderr):
+            return out
+        if attempt < RATE_LIMIT_RETRIES:
+            delay = RATE_LIMIT_BACKOFF_S * (3 ** attempt) + random.uniform(0.0, 1.0)
+            log(f"WARN ratelimit retry {attempt + 1}/{RATE_LIMIT_RETRIES} "
+                f"in {delay:.1f}s: multica {' '.join(args[:4])}")
+            time.sleep(delay)
+    return out
 
 def mc(*args):
     out = mc_raw(*args)
@@ -402,7 +415,8 @@ def _main():
         kind = nf.classify(err)
         label = ident or workspace or slug or workspace_id
         if kind == "network":
-            log(f"WARN net {label} {stage}: {err}")
+            tag = "ratelimit" if nf.is_rate_limit(err) else "net"
+            log(f"WARN {tag} {label} {stage}: {err}")
             if stage == "issue_list" and workspace_id:
                 list_netfail[workspace_id] = {
                     "name": workspace, "slug": slug,
@@ -419,7 +433,8 @@ def _main():
     except Exception as e:
         ws_ok = False
         if nf.classify(e) == "network":
-            log(f"WARN net workspace list: {e}")
+            tag = "ratelimit" if nf.is_rate_limit(e) else "net"
+            log(f"WARN {tag} workspace list: {e}")
             list_netfail[WS_LIST_KEY] = {"name": "(workspace list)", "slug": None,
                                          "error": clip(cap.sanitize_error(str(e), limit=CLIP))}
         else:
@@ -473,6 +488,8 @@ def _main():
             if not d.get("has_more") or not items:
                 pages_ok = True
                 break
+            if PAGE_DELAY_S > 0:
+                time.sleep(PAGE_DELAY_S)
             offset += len(items)
         if pages_ok:
             list_ok.add(w["id"])
