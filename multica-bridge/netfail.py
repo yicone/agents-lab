@@ -30,6 +30,10 @@ NETWORK_RE = re.compile(
     r"|check your network)",
     re.I,
 )
+RATE_LIMIT_RE = re.compile(
+    r"(\b429\b|too many requests|rate[ _-]?limit)",
+    re.I,
+)
 PARSE_RE = re.compile(
     r"(jsondecode|not valid json|expecting value|unterminated string"
     r"|json\.decoder|no json object|extra data|json parse"
@@ -48,14 +52,19 @@ def iso(dt):
     return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def is_rate_limit(err):
+    """Return True when an error string indicates HTTP 429 / API rate limiting."""
+    return bool(RATE_LIMIT_RE.search(str(err or "")))
+
+
 def classify(err):
-    """Return 'network' or 'parse'."""
+    """Return 'network' (includes transient rate limits) or 'parse'."""
     if isinstance(err, json.JSONDecodeError):
         return "parse"
     text = str(err or "")
     if PARSE_RE.search(text):
         return "parse"
-    if NETWORK_RE.search(text):
+    if NETWORK_RE.search(text) or RATE_LIMIT_RE.search(text):
         return "network"
     if type(err).__name__ in ("JSONDecodeError",):
         return "parse"
