@@ -306,11 +306,39 @@ def _validate_explicit_project_constraints(
     return diagnostics
 
 
+_FIELD_LINE_RE = re.compile(
+    r"^\s*(?:[-*]\s+)?"
+    r"(?:"
+    r"\*\*([A-Za-z][A-Za-z0-9_ ]*):\*\*"
+    r"|\*\*([A-Za-z][A-Za-z0-9_ ]*)\*\*:"
+    r"|__([A-Za-z][A-Za-z0-9_ ]*):__"
+    r"|__([A-Za-z][A-Za-z0-9_ ]*)__:"
+    r"|`([A-Za-z][A-Za-z0-9_ ]*)`:"
+    r"|([A-Za-z][A-Za-z0-9_ ]*):"
+    r")\s*(.*?)\s*$"
+)
+
+
+def _strip_inline_wrappers(value: str) -> str:
+    stripped = value.strip()
+    while len(stripped) >= 2:
+        quote = stripped[0]
+        if quote in {"`", '"', "'"} and stripped[-1] == quote:
+            inner = stripped[1:-1].strip()
+            if quote in inner:
+                break
+            stripped = inner
+        else:
+            break
+    return stripped
+
+
 def _parse_field_line(line: str) -> Optional[tuple[str, str]]:
-    match = re.match(r"^\s*(?:[-*]\s+)?([A-Za-z][A-Za-z0-9_ ]*):\s*(.*?)\s*$", line)
+    match = _FIELD_LINE_RE.match(line)
     if not match:
         return None
-    return match.group(1).strip().lower().replace(" ", "_"), match.group(2).strip()
+    key = next(group for group in match.groups()[:6] if group is not None)
+    return key.strip().lower().replace(" ", "_"), match.group(7).strip()
 
 
 def _parse_profile(lines: Sequence[str], bounds: tuple[int, int, int]) -> tuple[list[FieldRecord], list[Diagnostic]]:
@@ -341,20 +369,20 @@ def _parse_profile(lines: Sequence[str], bounds: tuple[int, int, int]) -> tuple[
 
 
 def _list_value(value: str) -> list[str]:
-    value = value.strip()
+    value = _strip_inline_wrappers(value)
     if value.startswith("["):
         value = value[1:]
     if value.endswith("]"):
         value = value[:-1]
     if not value.strip():
         return []
-    return [item.strip().strip("`") for item in value.split(",") if item.strip()]
+    return [_strip_inline_wrappers(item) for item in value.split(",") if item.strip()]
 
 
 def _parse_deployment_items(record: FieldRecord, binding: bool) -> tuple[Optional[set[str]], list[Diagnostic]]:
     code = "profile.invalid-deployment-binding" if binding else "profile.invalid-deployment-trigger"
     item_name = "binding" if binding else "trigger"
-    value = record.value.strip()
+    value = _strip_inline_wrappers(record.value)
     if not (value.startswith("[") and value.endswith("]")):
         return None, [
             _diagnostic("profile.invalid-list", f"profile field '{record.key}' must be a list", record.line)
@@ -364,7 +392,7 @@ def _parse_deployment_items(record: FieldRecord, binding: bool) -> tuple[Optiona
     components: set[str] = set()
     diagnostics: list[Diagnostic] = []
     for raw_item in raw_items:
-        item = raw_item.strip().strip("`")
+        item = _strip_inline_wrappers(raw_item)
         component, separator, item_value = item.partition("=")
         component = component.strip()
         item_value = item_value.strip()
@@ -400,9 +428,11 @@ def _validate_profile(lines: Sequence[str], bounds: tuple[int, int, int]) -> lis
         if record.key in seen:
             diagnostics.append(_diagnostic("profile.duplicate-key", f"Observed Profile key '{record.key}' must occur once", record.line))
         seen[record.key] = record
-        if record.confidence not in CONFIDENCE_VALUES:
+        confidence = _strip_inline_wrappers(record.confidence) if record.confidence is not None else None
+        value = _strip_inline_wrappers(record.value)
+        if confidence not in CONFIDENCE_VALUES:
             diagnostics.append(_diagnostic("profile.invalid-confidence", f"profile field '{record.key}' must use high, medium, or low confidence", record.confidence_line or record.line))
-        if record.value == "unknown" and record.confidence == "high":
+        if value == "unknown" and confidence == "high":
             diagnostics.append(_diagnostic("profile.unknown-confidence", f"unknown profile field '{record.key}' cannot have high confidence", record.line))
 
     for key in CORE_FIELDS:
@@ -417,11 +447,12 @@ def _validate_profile(lines: Sequence[str], bounds: tuple[int, int, int]) -> lis
 
     for key, record in seen.items():
         allowed = CORE_FIELDS.get(key, FORK_FIELDS.get(key, RUNTIME_FIELDS.get(key, DEPLOYMENT_FIELDS.get(key))))
-        if allowed is not None and record.value not in allowed:
-            diagnostics.append(_diagnostic("profile.invalid-value", f"profile field '{key}' has unsupported value '{record.value}'", record.line))
+        value = _strip_inline_wrappers(record.value)
+        if allowed is not None and value not in allowed:
+            diagnostics.append(_diagnostic("profile.invalid-value", f"profile field '{key}' has unsupported value '{value}'", record.line))
         if key in {"branch_roles", "branch_patterns"}:
-            values = _list_value(record.value)
-            if not record.value.strip().startswith("["):
+            values = _list_value(value)
+            if not value.startswith("["):
                 diagnostics.append(_diagnostic("profile.invalid-list", f"profile field '{key}' must be a list", record.line))
             if key == "branch_roles":
                 for role in values:
@@ -459,7 +490,13 @@ def _finding_blocks(lines: Sequence[str], bounds: tuple[int, int, int], headings
             block_end = finding_headings[index + 1].line if index + 1 < len(finding_headings) else end
             blocks.append((heading.line + 1, block_end))
         return blocks
-    item_lines = [number for number in range(start, end) if re.match(r"^\s*[-*]\s+type:\s*", lines[number - 1])]
+    item_lines = [
+        number
+        for number in range(start, end)
+        if re.match(r"^\s*[-*]\s+", lines[number - 1])
+        and (parsed := _parse_field_line(lines[number - 1])) is not None
+        and parsed[0] == "type"
+    ]
     if not item_lines:
         return []
     return [(number, item_lines[index + 1] if index + 1 < len(item_lines) else end) for index, number in enumerate(item_lines)]
@@ -526,13 +563,16 @@ def _validate_findings(lines: Sequence[str], bounds: tuple[int, int, int], headi
                     comparison_values["deviation"][1],
                 )
             )
-        if "type" in fields and fields["type"][0] not in FINDING_TYPES:
-            diagnostics.append(_diagnostic("finding.invalid-type", f"unsupported finding type '{fields['type'][0]}'", fields["type"][1]))
-        if "confidence" in fields and fields["confidence"][0] not in CONFIDENCE_VALUES:
+        finding_type = _strip_inline_wrappers(fields["type"][0]) if "type" in fields else None
+        finding_confidence = _strip_inline_wrappers(fields["confidence"][0]) if "confidence" in fields else None
+        finding_action = _strip_inline_wrappers(fields["recommended_action"][0]) if "recommended_action" in fields else None
+        if finding_type is not None and finding_type not in FINDING_TYPES:
+            diagnostics.append(_diagnostic("finding.invalid-type", f"unsupported finding type '{finding_type}'", fields["type"][1]))
+        if finding_confidence is not None and finding_confidence not in CONFIDENCE_VALUES:
             diagnostics.append(_diagnostic("finding.invalid-confidence", "finding confidence must be high, medium, or low", fields["confidence"][1]))
-        if "recommended_action" in fields and fields["recommended_action"][0] not in FINDING_ACTIONS:
-            diagnostics.append(_diagnostic("finding.invalid-action", f"unsupported recommended action '{fields['recommended_action'][0]}'", fields["recommended_action"][1]))
-        if fields.get("type", (None,))[0] == "enforcement_gap":
+        if finding_action is not None and finding_action not in FINDING_ACTIONS:
+            diagnostics.append(_diagnostic("finding.invalid-action", f"unsupported recommended action '{finding_action}'", fields["recommended_action"][1]))
+        if finding_type == "enforcement_gap":
             for key in ("missing_effective_control", "proportionality"):
                 if key not in fields:
                     diagnostics.append(_diagnostic("finding.missing-field", f"finding is missing required field '{key.replace('_', ' ')}'", block_start))
