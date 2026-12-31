@@ -447,6 +447,16 @@
       "id": "aec1252d-310a-469f-9c5c-161ad6fc3072",
       "name": "本地模型管家",
       "path": "bots/aec1252d-310a-469f-9c5c-161ad6fc3072.md"
+    },
+    {
+      "id": "agent-7c965a73-b250-4f41-b105-23710bd26a4b",
+      "name": "MulticaBot PM",
+      "path": "bots/agent-7c965a73-b250-4f41-b105-23710bd26a4b.md"
+    },
+    {
+      "id": "agent-26b126a5-dda4-4c19-854f-60c6ce56bd46",
+      "name": "动效设计",
+      "path": "bots/agent-26b126a5-dda4-4c19-854f-60c6ce56bd46.md"
     }
   ]
 }
