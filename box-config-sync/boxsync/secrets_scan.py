@@ -11,7 +11,7 @@ from .instructions import SECRET_PATTERNS
 _PATTERNS = [("instructions_%d" % i, pattern) for i, pattern in enumerate(SECRET_PATTERNS)]
 _PATTERNS += [
     ("multica_key", re.compile(r"\bm[a-z]{2}_[A-Za-z0-9_-]{16,}")),
-    ("assignment", re.compile(r'(?i)\b(token|api[_-]?key|secret|password|passwd|authorization|cookie)("?\s*[=:]\s*"?)[^\s"\x27,;]+')),
+    ("assignment", re.compile(r'(?i)\b(token|api[_-]?key|secret|password|passwd|authorization|cookie)("?\s*[=:]\s*"?)[^\s"\x27,;`]+')),
     ("long_hex", re.compile(r"\b[A-Fa-f0-9]{40,}\b")),
     ("long_base64", re.compile(r"\b[A-Za-z0-9+/]{48,}={0,2}")),
 ]
